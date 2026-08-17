@@ -1,0 +1,669 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   Color Variables & Reset & Smooth Scroll
+   ========================================================================== */
+html {
+    scroll-behavior: smooth;
+}
+
+:root {
+    --bg-header: #ffffff;          
+    --bg-body: #f8f6f0;            
+    --border-divider: #e5e7eb;     
+    --text-dark: #0f172a;          /* Richer dark slate for text */
+    --text-sub: #64748b;           /* Crisp slate gray for body text */
+    --primary-navy: #252836;       
+    --primary-navy-hover: #191b24;
+    --accent-orange: #f25c43;      
+    --accent-yellow: #fde047;      
+    --btn-secondary-bg: #e5ecf5;   
+    --btn-secondary-text: #252836;
+    
+    /* Modern Font Family */
+    --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-body);
+    color: var(--text-dark);
+    font-family: var(--font-heading);
+    line-height: 1.5;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+}
+
+.landing-page-container {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+/* ==========================================================================
+   Header & Navigation
+   ========================================================================== */
+.main-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.1rem 5%;
+    background-color: var(--bg-header);
+    border-bottom: 2px solid var(--border-divider);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.logo-section {
+    display: flex;
+    align-items: center;
+}
+
+.logo-text-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Logo Brand Typography */
+.logo-stacked {
+    display: flex;
+    flex-direction: column;
+    color: var(--text-dark);
+    line-height: 0.95;
+    font-size: 0.92rem;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    font-family: var(--font-heading);
+}
+
+.logo-divider {
+    color: #cbd5e1;
+    font-size: 1.4rem;
+    font-weight: 300;
+}
+
+.logo-subtitle {
+    color: var(--text-dark);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    font-family: var(--font-heading);
+}
+
+.header-nav ul {
+    display: flex;
+    list-style: none;
+    align-items: center;
+    gap: 2rem;
+}
+
+.header-nav a {
+    text-decoration: none;
+    color: var(--text-sub);
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: color 0.2s ease;
+    font-family: var(--font-heading);
+}
+
+.header-nav a:hover,
+.header-nav a.active {
+    color: var(--accent-orange);
+}
+
+/* Register Navigation Button Highlight */
+.nav-btn-link.highlight {
+    background-color: var(--primary-navy);
+    color: #ffffff !important;
+    padding: 0.6rem 1.5rem;
+    border-radius: 30px;
+    font-weight: 700;
+    transition: all 0.25s ease;
+}
+
+.nav-btn-link.highlight:hover {
+    background-color: var(--accent-orange) !important;
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   Main Hero Section (Typography Refinement & Centered Text)
+   ========================================================================== */
+.main-content {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 3rem 5%;
+    background-color: var(--bg-body);
+    min-height: calc(100vh - 73px); 
+}
+
+.content-inner {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    align-items: center;
+    gap: 4rem;
+    max-width: 1280px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+/* Left Column Text - Center Aligned */
+.text-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;      /* Centers text block & buttons */
+    text-align: center;        /* Centers lines of text */
+}
+
+/* Hero Title Style & Size */
+.hero-title {
+    font-size: 3.2rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--text-dark);
+    margin-bottom: 1.2rem;
+    letter-spacing: -1px;
+}
+
+.highlight-underline {
+    position: relative;
+    display: inline-block;
+    z-index: 1;
+}
+
+.highlight-underline::after {
+    content: "";
+    position: absolute;
+    bottom: 4px;
+    left: -2px;
+    right: -2px;
+    height: 10px;
+    background-color: var(--accent-yellow);
+    z-index: -1;
+    border-radius: 4px;
+}
+
+/* Hero Subtitle Style & Size */
+.hero-subtitle {
+    font-family: var(--font-heading);
+    font-size: 1.05rem;
+    color: #64748b;
+    font-weight: 600;
+    margin-bottom: 0.8rem;
+    letter-spacing: -0.2px;
+}
+
+/* Hero Body Description Style & Size */
+.hero-description {
+    font-family: var(--font-heading);
+    font-size: 1.02rem;
+    color: #475569;
+    font-weight: 400;
+    margin-bottom: 2.2rem;
+    max-width: 520px;
+    line-height: 1.65;
+    letter-spacing: -0.1px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Action Buttons Centered */
+.action-buttons {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;   /* Centers buttons under the text */
+    gap: 1.2rem;
+}
+
+.btn-primary, .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0.85rem 1.8rem;
+    font-size: 1rem;
+    font-weight: 700;
+    border-radius: 10px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.25s ease;
+    border: none;
+}
+
+.btn-secondary {
+    background-color: var(--btn-secondary-bg);
+    color: var(--btn-secondary-text);
+}
+
+.btn-secondary:hover {
+    background-color: #dbe4f0;
+}
+
+.btn-primary {
+    background-color: var(--primary-navy);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(37, 40, 54, 0.15);
+}
+
+.btn-primary:hover {
+    background-color: var(--accent-orange);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(242, 92, 67, 0.3);
+}
+
+/* ==========================================================================
+   Illustration & Responsive Layout
+   ========================================================================== */
+.illustration-section {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.hero-graphic-stage {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.sporty-character-img {
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    display: block;
+}
+
+.star-burst {
+    position: absolute;
+    font-size: 1.6rem;
+    z-index: 3;
+}
+
+.top-star {
+    top: 8%;
+    right: 8%;
+    color: var(--accent-orange);
+}
+
+.bottom-star {
+    bottom: 5%;
+    left: 2%;
+    color: #3b82f6;
+    font-size: 2rem;
+}
+
+/* ==========================================================================
+   Events Grid Section & Cards (Fixed Image Container Sizing)
+   ========================================================================== */
+.events-section {
+    padding: 5rem 5%;
+    background-color: #ffffff;
+    border-top: 1px solid var(--border-divider);
+}
+
+.events-container {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.section-title-group {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+
+.section-title {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    margin-bottom: 0.5rem;
+}
+
+.section-subtitle {
+    color: var(--text-sub);
+    font-size: 1.05rem;
+}
+
+.events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 2rem;
+    width: 100%;
+}
+
+.event-card {
+    background-color: #ffffff;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
+.event-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
+}
+
+/* Strictly constrained event card image box to fix overflow bugs */
+.event-card-image {
+    position: relative;
+    width: 100%;
+    height: 200px;
+    background-color: var(--bg-body);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.event-card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+
+.event-category {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    background-color: var(--primary-navy);
+    color: #ffffff;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    z-index: 2;
+}
+
+.event-card-body {
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+}
+
+.event-date {
+    font-size: 0.85rem;
+    color: var(--accent-orange);
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.event-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    margin-bottom: 0.6rem;
+    line-height: 1.3;
+}
+
+.event-description {
+    font-size: 0.95rem;
+    color: var(--text-sub);
+    margin-bottom: 1.2rem;
+    line-height: 1.5;
+    flex-grow: 1;
+}
+
+.event-location {
+    font-size: 0.88rem;
+    color: #64748b;
+    margin-bottom: 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Event Card Actions (Dual Buttons) */
+.event-card-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+}
+
+.btn-card-details {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background-color: #f1f5f9;
+    color: var(--text-dark);
+    padding: 0.7rem 0.8rem;
+    border-radius: 10px;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.88rem;
+    transition: all 0.2s ease;
+    border: 1px solid #cbd5e1;
+}
+
+.btn-card-details:hover {
+    background-color: #e2e8f0;
+    color: var(--primary-navy);
+}
+
+.btn-card-register {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background-color: var(--bg-body);
+    color: var(--primary-navy);
+    padding: 0.7rem 0.8rem;
+    border-radius: 10px;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.88rem;
+    transition: all 0.2s ease;
+    border: 1px solid #cbd5e1;
+}
+
+.btn-card-register:hover {
+    background-color: var(--accent-orange);
+    color: #ffffff;
+    border-color: var(--accent-orange);
+}
+
+/* ==========================================================================
+   About Us Section Styling
+   ========================================================================== */
+.about-section {
+    padding: 6rem 5%;
+    background-color: var(--bg-body);
+    border-top: 1px solid var(--border-divider);
+}
+
+.about-container {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+.about-grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 4rem;
+    align-items: center;
+}
+
+.about-visuals {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.badge-card {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 2rem;
+    border-radius: 16px;
+    background-color: #ffffff;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e2e8f0;
+    transition: transform 0.3s ease;
+}
+
+.badge-card:hover {
+    transform: translateX(8px);
+}
+
+.badge-icon {
+    width: 55px;
+    height: 55px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+}
+
+.card-primary .badge-icon { background-color: #e0f2fe; color: #0284c7; }
+.card-secondary .badge-icon { background-color: #fef3c7; color: #d97706; }
+.card-accent .badge-icon { background-color: #ffe4e6; color: var(--accent-orange); }
+
+.badge-content h3 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--text-dark);
+}
+
+.badge-content p {
+    font-size: 0.95rem;
+    color: var(--text-sub);
+}
+
+.about-tag {
+    color: var(--accent-orange);
+    font-weight: 800;
+    font-size: 0.85rem;
+    letter-spacing: 1px;
+}
+
+.about-title {
+    font-size: 2.3rem;
+    font-weight: 800;
+    color: var(--text-dark);
+    line-height: 1.25;
+    margin: 0.6rem 0 1.2rem;
+}
+
+.about-lead {
+    font-size: 1.1rem;
+    color: var(--text-dark);
+    line-height: 1.6;
+    margin-bottom: 1rem;
+}
+
+.about-description {
+    font-size: 1rem;
+    color: var(--text-sub);
+    line-height: 1.6;
+    margin-bottom: 2rem;
+}
+
+.about-pillars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.pillar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    color: var(--text-dark);
+}
+
+.pillar-item i {
+    color: var(--accent-orange);
+}
+
+/* ==========================================================================
+   Scroll Reveal Animation Transitions
+   ========================================================================== */
+.scroll-reveal {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scroll-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
+@media (max-width: 992px) {
+    .main-content {
+        min-height: auto;
+        padding: 2.5rem 5%;
+    }
+
+    .content-inner {
+        grid-template-columns: 1fr;
+        text-align: center;
+        gap: 2.5rem;
+    }
+
+    .text-section {
+        align-items: center;
+        text-align: center;
+    }
+
+    .hero-title {
+        font-size: 2.4rem;
+    }
+
+    .action-buttons {
+        justify-content: center;
+    }
+
+    .about-grid {
+        grid-template-columns: 1fr;
+        gap: 2.5rem;
+    }
+}
+.logo-section {
+    display: flex;
+    align-items: center;
+}
+
+.logo-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.site-logo {
+    height: 37px; /* Adjust this value to make your logo bigger or smaller */
+    width: auto;
+    object-fit: contain;
+}
+
+.logo-text-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
