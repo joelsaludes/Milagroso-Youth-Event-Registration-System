@@ -139,7 +139,7 @@ $error = '';
 
             <div class="terms-container">
                 <input type="checkbox" id="terms" name="terms" required>
-                <label for="terms">I agree to the <a href="terms.php" target="_blank">Terms and Conditions</a> and <a href="privacy.php" target="_blank">Privacy Policy</a>.</label>
+                <label for="terms">I agree to the <a href="terms.php" target="_blank">Terms and Conditions.</a></label>
             </div>
 
             <input type="submit" value="Register">
