@@ -1,0 +1,219 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --bg-body: #f8f6f0;
+    --text-dark: #0f172a;
+    --text-sub: #64748b;
+    --primary-navy: #252836;
+    --accent-orange: #f25c43;
+    --accent-blue: #3b82f6;
+    --accent-yellow: #fde047;
+    --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+    background-color: var(--bg-body);
+    color: var(--text-dark);
+    font-family: var(--font-heading);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 2rem 1rem;
+    position: relative;
+    overflow-x: hidden;
+}
+
+/* Background decorative theme stars */
+body::before {
+    content: "★";
+    position: absolute;
+    top: 8%;
+    left: 8%;
+    font-size: 2.5rem;
+    color: var(--accent-orange);
+    z-index: 0;
+    opacity: 0.8;
+}
+
+body::after {
+    content: "★";
+    position: absolute;
+    bottom: 8%;
+    right: 8%;
+    font-size: 3rem;
+    color: var(--accent-blue);
+    z-index: 0;
+    opacity: 0.8;
+}
+
+body .extra-star-1 {
+    content: "★";
+    position: absolute;
+    top: 20%;
+    right: 15%;
+    font-size: 1.5rem;
+    color: var(--accent-yellow);
+    z-index: 0;
+    opacity: 0.9;
+}
+
+.terms-container {
+    background-color: #ffffff;
+    width: 100%;
+    max-width: 850px;
+    padding: 3rem;
+    border-radius: 24px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 20px 40px rgba(37, 40, 54, 0.08);
+    position: relative;
+    z-index: 1;
+    animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.terms-container::before {
+    content: "★";
+    position: absolute;
+    top: 1.5rem;
+    right: 2rem;
+    font-size: 1.8rem;
+    color: var(--accent-yellow);
+    opacity: 0.85;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: var(--primary-navy);
+    margin-bottom: 0.4rem;
+    letter-spacing: -0.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+h1::after {
+    content: "★";
+    font-size: 1.4rem;
+    color: var(--accent-orange);
+}
+
+.last-updated {
+    color: var(--text-sub);
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 2rem;
+    display: inline-block;
+    background: rgba(59, 130, 246, 0.08);
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+}
+
+.terms-content {
+    max-height: 400px;
+    overflow-y: auto;
+    padding-right: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.terms-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+.terms-content::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 10px;
+}
+
+.terms-content::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+    transition: background 0.2s ease;
+}
+
+.terms-content::-webkit-scrollbar-thumb:hover {
+    background: var(--accent-orange);
+}
+
+.terms-content h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--primary-navy);
+    margin: 1.5rem 0 0.5rem 0;
+    transition: color 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.terms-content h2::before {
+    content: "★";
+    font-size: 0.8rem;
+    color: var(--accent-blue);
+}
+
+.terms-content h2:hover {
+    color: var(--accent-orange);
+}
+
+.terms-content p {
+    color: var(--text-sub);
+    line-height: 1.6;
+    font-size: 0.92rem;
+    margin-bottom: 0.75rem;
+}
+
+.terms-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 1.5rem;
+}
+
+.terms-footer button {
+    background-color: var(--primary-navy);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    padding: 0.65rem 1.75rem;
+    font-family: var(--font-heading);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 4px 12px rgba(37, 40, 54, 0.15);
+}
+
+.terms-footer button:hover {
+    background-color: var(--accent-orange);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(242, 92, 67, 0.3);
+}
+
+@media (max-width: 768px) {
+    .terms-container {
+        padding: 1.75rem;
+        border-radius: 16px;
+    }
+    h1 {
+        font-size: 1.75rem;
+    }
+}

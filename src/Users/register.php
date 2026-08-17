@@ -4,7 +4,7 @@ require_once '../../Database/db_connection.php';
 $message = '';
 $error = '';
 
-    if($_SERVER['REQUEST_METHOD'] =="POST"){
+    if($_SERVER['REQUEST_METHOD'] == "POST"){
         $first_name = htmlspecialchars(trim($_POST['firstname']));
         $last_name = htmlspecialchars(trim($_POST['lastname']));
         $gender = htmlspecialchars(trim($_POST['Gender']));
@@ -18,9 +18,10 @@ $error = '';
         $email = htmlspecialchars(trim($_POST['email']));
         $password = htmlspecialchars(trim($_POST['password']));
         $confirm_password = htmlspecialchars(trim($_POST['confirm_password']));
+        $terms = isset($_POST['terms']) ? 1 : 0; 
 
         if($password !== $confirm_password){
-            $error="Password does not match!";
+            $error = "Password does not match!";
         }
         elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = "Invalid email format.";
@@ -31,20 +32,29 @@ $error = '';
         elseif (!$terms) {
             $error = "You must agree to the Terms and Conditions.";
         }
-        else{
+        else {
+           
             $hashed_password = password_hash($password, PASSWORD_BCRYPT);
-        }
-        
-        $sql = "INSERT INTO users (first_name, last_name, gender, birthday, barangay_address, purok, civil_status, youth_classification, sk_voter, contact_number, email, password, terms_agreed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        $stmt= $conn->prepare($sql);
-        $stmt->bind_param("ssssssssssssi", $first_name, $last_name, $gender, $birthday, $barangay_address, $purok, $civil_status, $youth_classification, $sk_voter, $contact_number, $email, $hashed_password, $terms);
-        if($stmt->execute()){
-            $message = "Registration successful!";
-        } else {
-            $error = "Registration failed: " . $stmt->error;
+            
+            $sql = "INSERT INTO users (first_name, last_name, gender, birthday, barangay_address, purok, civil_status, youth_classification, sk_voter, contact_number, email, password, terms_agreed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            $stmt = $conn->prepare($sql);
+            $stmt->bind_param("ssssssssssssi", $first_name, $last_name, $gender, $birthday, $barangay_address, $purok, $civil_status, $youth_classification, $sk_voter, $contact_number, $email, $hashed_password, $terms);
+            
+        try {
+
+            if($stmt->execute()){
+                $registration_success = true;
+                $message = "Registration successful! You can now log in.";}
+
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() === 1062) {
+                $error = "This account or email has already been saved.";
+            } else {
+                $error = "Registration failed. Please try again.";
+            }
         }
         $stmt->close();
-
+        }
     }
 ?>
 
@@ -54,6 +64,7 @@ $error = '';
     <title>Register | Milagroso Youth Registration System </title>
     <link rel="icon" href="../../public/MYER_Logo.png" type="image/png">
     <link rel="stylesheet" href="../../CSS/Users/register.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
     <div id="registration-form">
@@ -139,7 +150,7 @@ $error = '';
 
             <div class="terms-container">
                 <input type="checkbox" id="terms" name="terms" required>
-                <label for="terms">I agree to the <a href="terms.php" target="_blank">Terms and Conditions.</a></label>
+                <label for="terms">I agree to the <a href="../../terms.php" target="_self">Terms and Conditions.</a></label>
             </div>
 
             <input type="submit" value="Register">
@@ -147,6 +158,22 @@ $error = '';
             <label for="login">Already have an account? <a href="login.php">Login here</a></label>
     
     </div>
+        <script>
+            <?php if ($registration_success): ?>
+                Swal.fire({
+                    title: "Registration Successful!",
+                    text: "Your account has been created successfully. You can now login using your registered email and password.",
+                    icon: "success",
+                    backdrop: `rgba(0,0,0,0.6)`,
+                    allowOutsideClick: false,
+                    confirmButtonText: "OK"
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        window.location.href = '../../index.php';
+                    }
+                });
+            <?php endif; ?>
+        </script>
 </body>
 </html>
 

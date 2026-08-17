@@ -5,20 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Milagroso Youth Event Registration</title>
     
-    <!-- Font Awesome Icons -->
+   
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- Custom CSS -->
-     <link rel="icon" type="image/png" href="public/MYER_Logo.png">
+
+    <link rel="icon" type="image/png" href="public/MYER_Logo.png">
     <link rel="stylesheet" href="CSS/Users/index.css">
     <link rel="stylesheet" href="CSS/Users/footer.css">
 </head>
 <body>
 
     <div class="landing-page-container">
-        <!-- ==========================================================================
-             Header & Navigation
-             ========================================================================== -->
+       
         <header class="main-header">
             <div class="logo-section">
                 <a href="#home" class="logo-brand-link">
@@ -46,9 +43,7 @@
             </nav>
         </header>
 
-        <!-- ==========================================================================
-             Hero Section (Centered Text Layout)
-             ========================================================================== -->
+       
         <main class="main-content" id="home">
             <div class="content-inner">
                 
@@ -75,7 +70,7 @@
                     </div>
                 </section>
 
-                <!-- Right Column Graphic Stage -->
+              
                 <section class="illustration-section">
                     <div class="hero-graphic-stage">
                         <div class="star-burst top-star">✦</div>
@@ -93,9 +88,7 @@
             </div>
         </main>
 
-        <!-- ==========================================================================
-             Events Grid Section (Static Fake Event Cards with View Details)
-             ========================================================================== -->
+       
         <section class="events-section" id="events">
             <div class="events-container">
                 <div class="section-title-group">
@@ -128,7 +121,7 @@
                         </div>
                     </div>
 
-                    <!-- Event Card 2 -->
+                 
                     <div class="event-card">
                         <div class="event-card-image">
                             <img src="public/VectorCharacter .png" alt="Coding Workshop">
@@ -151,7 +144,7 @@
                         </div>
                     </div>
 
-                    <!-- Event Card 3 -->
+                    
                     <div class="event-card">
                         <div class="event-card-image">
                             <img src="public/VectorCharacter .png" alt="Leadership Summit">
@@ -178,14 +171,11 @@
             </div>
         </section>
 
-        <!-- ==========================================================================
-             About Us Section
-             ========================================================================== -->
+        
         <section class="about-section" id="about">
             <div class="about-container">
                 <div class="about-grid">
-                    
-                    <!-- Left Visual Stat Cards -->
+                  
                     <div class="about-visuals">
                         <div class="badge-card card-primary">
                             <div class="badge-icon"><i class="fa-solid fa-users"></i></div>
@@ -212,7 +202,7 @@
                         </div>
                     </div>
 
-                    <!-- Right Text Content -->
+                   
                     <div class="about-text-content">
                         <span class="about-tag">WHO WE ARE</span>
                         <h2 class="about-title">Building a Brighter Future for Barangay Milagroso</h2>
@@ -245,7 +235,7 @@
            <?php include 'footer.html'; ?>
     </div>
 
-    <!-- Main JavaScript -->
+    
     <script src="JS/main.js"></script>
 </body>
 </html>
