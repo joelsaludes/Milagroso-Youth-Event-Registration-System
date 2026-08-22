@@ -41,6 +41,9 @@ session_start();
 
             <h2>8. Community Guidelines</h2>
             <p>Members are expected to interact respectfully, uphold community values, and foster a safe and inclusive environment for all fellow youth participants.</p>
+
+            <h2>9. Third-Party Assets & Media Disclaimer</h2>
+            <p>Please note that certain visual assets utilized across this platform including but not limited to flat vector graphics and video animations are not owned by the Milagroso Youth organization. These materials belong to their respective creators and copyright holders and are used solely for illustrative, educational, and non-commercial design purposes.</p>
         </div>
 
         <div class="terms-footer">

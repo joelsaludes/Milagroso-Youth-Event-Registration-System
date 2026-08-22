@@ -1,8 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-/* ==========================================================================
-   Color Variables & Reset & Smooth Scroll
-   ========================================================================== */
 html {
     scroll-behavior: smooth;
 }
@@ -11,16 +8,14 @@ html {
     --bg-header: #ffffff;          
     --bg-body: #f8f6f0;            
     --border-divider: #e5e7eb;     
-    --text-dark: #0f172a;          /* Richer dark slate for text */
-    --text-sub: #64748b;           /* Crisp slate gray for body text */
+    --text-dark: #0f172a;          
+    --text-sub: #64748b;          
     --primary-navy: #252836;       
     --primary-navy-hover: #191b24;
     --accent-orange: #f25c43;      
     --accent-yellow: #fde047;      
     --btn-secondary-bg: #e5ecf5;   
     --btn-secondary-text: #252836;
-    
-    /* Modern Font Family */
     --font-heading: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
@@ -45,9 +40,6 @@ body {
     min-height: 100vh;
 }
 
-/* ==========================================================================
-   Header & Navigation
-   ========================================================================== */
 .main-header {
     display: flex;
     justify-content: space-between;
@@ -65,13 +57,25 @@ body {
     align-items: center;
 }
 
+.logo-brand-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.site-logo {
+    height: 37px;
+    width: auto;
+    object-fit: contain;
+}
+
 .logo-text-group {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
-/* Logo Brand Typography */
 .logo-stacked {
     display: flex;
     flex-direction: column;
@@ -118,7 +122,6 @@ body {
     color: var(--accent-orange);
 }
 
-/* Register Navigation Button Highlight */
 .nav-btn-link.highlight {
     background-color: var(--primary-navy);
     color: #ffffff !important;
@@ -133,9 +136,6 @@ body {
     color: #ffffff !important;
 }
 
-/* ==========================================================================
-   Main Hero Section (Typography Refinement & Centered Text)
-   ========================================================================== */
 .main-content {
     flex: 1;
     display: flex;
@@ -155,15 +155,13 @@ body {
     width: 100%;
 }
 
-/* Left Column Text - Center Aligned */
 .text-section {
     display: flex;
     flex-direction: column;
-    align-items: center;      /* Centers text block & buttons */
-    text-align: center;        /* Centers lines of text */
+    align-items: center;     
+    text-align: center;        
 }
 
-/* Hero Title Style & Size */
 .hero-title {
     font-size: 3.2rem;
     font-weight: 800;
@@ -191,7 +189,6 @@ body {
     border-radius: 4px;
 }
 
-/* Hero Subtitle Style & Size */
 .hero-subtitle {
     font-family: var(--font-heading);
     font-size: 1.05rem;
@@ -201,7 +198,6 @@ body {
     letter-spacing: -0.2px;
 }
 
-/* Hero Body Description Style & Size */
 .hero-description {
     font-family: var(--font-heading);
     font-size: 1.02rem;
@@ -215,12 +211,11 @@ body {
     margin-right: auto;
 }
 
-/* Action Buttons Centered */
 .action-buttons {
     display: flex;
     flex-direction: row;
     align-items: center;
-    justify-content: center;   /* Centers buttons under the text */
+    justify-content: center;   
     gap: 1.2rem;
 }
 
@@ -260,9 +255,6 @@ body {
     box-shadow: 0 4px 14px rgba(242, 92, 67, 0.3);
 }
 
-/* ==========================================================================
-   Illustration & Responsive Layout
-   ========================================================================== */
 .illustration-section {
     display: flex;
     justify-content: center;
@@ -304,9 +296,6 @@ body {
     font-size: 2rem;
 }
 
-/* ==========================================================================
-   Events Grid Section & Cards (Fixed Image Container Sizing)
-   ========================================================================== */
 .events-section {
     padding: 5rem 5%;
     background-color: #ffffff;
@@ -359,7 +348,6 @@ body {
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
 }
 
-/* Strictly constrained event card image box to fix overflow bugs */
 .event-card-image {
     position: relative;
     width: 100%;
@@ -430,7 +418,6 @@ body {
     gap: 6px;
 }
 
-/* Event Card Actions (Dual Buttons) */
 .event-card-actions {
     display: flex;
     gap: 10px;
@@ -482,9 +469,6 @@ body {
     border-color: var(--accent-orange);
 }
 
-/* ==========================================================================
-   About Us Section Styling
-   ========================================================================== */
 .about-section {
     padding: 6rem 5%;
     background-color: var(--bg-body);
@@ -597,9 +581,6 @@ body {
     color: var(--accent-orange);
 }
 
-/* ==========================================================================
-   Scroll Reveal Animation Transitions
-   ========================================================================== */
 .scroll-reveal {
     opacity: 0;
     transform: translateY(40px);
@@ -611,9 +592,6 @@ body {
     transform: translateY(0);
 }
 
-/* ==========================================================================
-   Responsive Breakpoints
-   ========================================================================== */
 @media (max-width: 992px) {
     .main-content {
         min-height: auto;
@@ -643,27 +621,4 @@ body {
         grid-template-columns: 1fr;
         gap: 2.5rem;
     }
-}
-.logo-section {
-    display: flex;
-    align-items: center;
-}
-
-.logo-brand-link {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-}
-
-.site-logo {
-    height: 37px; /* Adjust this value to make your logo bigger or smaller */
-    width: auto;
-    object-fit: contain;
-}
-
-.logo-text-group {
-    display: flex;
-    align-items: center;
-    gap: 10px;
 }

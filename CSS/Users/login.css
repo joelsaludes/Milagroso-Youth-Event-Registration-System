@@ -195,7 +195,7 @@ body::after {
     width: 100%;
 }
 
-.login-form-side label:not([for="login"]) {
+.login-form-side label:not([for="login"]):not([for="show-password"]) {
     font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-dark);
@@ -205,7 +205,8 @@ body::after {
 }
 
 .login-form-side input[type="email"],
-.login-form-side input[type="password"] {
+.login-form-side input[type="password"],
+.login-form-side input[type="text"] {
     width: 100%;
     padding: 0.55rem 0.85rem;
     font-size: 0.85rem;
@@ -222,6 +223,35 @@ body::after {
     background-color: #ffffff;
     border-color: var(--accent-orange);
     box-shadow: 0 0 0 3px rgba(242, 92, 67, 0.15);
+}
+
+.password-toggle-group {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin-top: 0.5rem !important;
+    margin-bottom: 0.2rem !important;
+}
+
+.password-toggle-group input[type="checkbox"] {
+    width: 16px !important;
+    height: 16px !important;
+    cursor: pointer !important;
+    accent-color: var(--accent-orange) !important;
+    margin: 0 !important;
+    outline: none !important;
+    flex-shrink: 0 !important;
+}
+
+.password-toggle-group label[for="show-password"] {
+    display: inline !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    color: var(--text-dark) !important;
+    cursor: pointer !important;
+    margin: 0 !important;
 }
 
 .login-form-side form > a {
