@@ -208,6 +208,9 @@ $stmt->close();
 
         </div>
 
+        <button class="mobile-menu-toggle" aria-label="Toggle navigation">
+            <i class="fa-solid fa-bars"></i>
+        </button>
 
         <nav class="header-nav">
 

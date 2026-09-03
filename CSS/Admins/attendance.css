@@ -1,0 +1,237 @@
+.attendance-page-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.attendance-header-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.5rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    box-sizing: border-box;
+}
+
+.attendance-header-card h2 {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 0.2rem;
+}
+
+.attendance-header-card p {
+    color: #64748b;
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+.btn-print-sheet {
+    background: #0f172a;
+    color: #ffffff;
+    border: none;
+    padding: 0.7rem 1.25rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s;
+    text-decoration: none;
+}
+
+.btn-print-sheet:hover {
+    background: #1e293b;
+}
+
+.btn-export-pdf {
+    background: #0ea5e9;
+    color: #ffffff;
+    border: none;
+    padding: 0.7rem 1.25rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s;
+    text-decoration: none;
+}
+
+.btn-export-pdf:hover {
+    background: #0284c7;
+}
+
+.btn-back-hub {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: none;
+    padding: 0.7rem 1.25rem;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: background 0.2s;
+}
+
+.btn-back-hub:hover {
+    background: #e2e8f0;
+}
+
+.attendance-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+    box-sizing: border-box;
+}
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.85rem;
+}
+
+.admin-table th {
+    background: #f8fafc;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.admin-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #f1f5f9;
+    color: #0f172a;
+    vertical-align: middle;
+}
+
+.table-badge-present {
+    background: #dcfce7;
+    color: #166534;
+    padding: 0.25rem 0.65rem;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    display: inline-block;
+}
+
+.table-badge-absent {
+    background: #fee2e2;
+    color: #991b1b;
+    padding: 0.25rem 0.65rem;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    display: inline-block;
+}
+
+.btn-action-present {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-action-present:hover {
+    background: #bbf7d0;
+}
+
+.btn-action-absent {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-action-absent:hover {
+    background: #f1f5f9;
+}
+
+.print-event-meta {
+    display: none;
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    .printable-attendance-area, .printable-attendance-area * {
+        visibility: visible;
+    }
+    .printable-attendance-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        padding: 20px !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+    .no-print {
+        display: none !important;
+    }
+    .print-event-meta {
+        display: block !important;
+        margin-bottom: 25px;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 15px;
+    }
+    .print-event-meta h2 {
+        font-size: 1.6rem;
+        color: #0f172a;
+        font-weight: 800;
+        margin-bottom: 8px;
+    }
+    .print-event-meta p {
+        font-size: 0.95rem;
+        color: #334155;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .admin-table th {
+        background: #f8fafc !important;
+        color: #64748b !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    .admin-table th:last-child,
+    .admin-table td:last-child {
+        display: none !important;
+    }
+}

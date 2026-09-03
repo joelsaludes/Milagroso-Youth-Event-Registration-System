@@ -585,3 +585,149 @@ body {
         display: none;
     }
 }
+.achievements-preview-sidebar-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 1.5rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    margin-bottom: 1.5rem;
+}
+
+.achievements-preview-sidebar-card h2 {
+    font-size: 1.1rem;
+    color: #0f172a;
+    font-weight: 700;
+    margin-top: 0;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.achievements-preview-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 1.25rem;
+}
+
+.achievement-preview-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    transition: all 0.2s ease;
+}
+
+.achievement-preview-pill:hover {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+}
+
+.achievement-emoji {
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: #ffffff;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+
+.achievement-name {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.empty-achievements-text {
+    color: #64748b;
+    font-size: 0.88rem;
+    margin: 0 0 0.5rem 0;
+    font-style: italic;
+    line-height: 1.4;
+}
+
+.view-all-badges-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #f25c43;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.view-all-badges-link:hover {
+    color: #d94830;
+    text-decoration: underline;
+}
+.user-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: #ffffff;
+    display: flex;
+    justify-content: space-around; /* Distributes items evenly across the width */
+    align-items: center;
+    padding: 10px 0;
+    box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+    z-index: 1000;
+}
+
+.user-bottom-nav .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    flex: 1; /* Ensures each item takes up an equal share of space */
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    position: relative;
+}
+
+.user-bottom-nav .nav-item i {
+    font-size: 1.2rem;
+    margin-bottom: 4px;
+}
+
+.user-bottom-nav .nav-item.active {
+    color: #f25c43; /* Or your primary theme color */
+}
+.user-bottom-nav .nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    flex: 1;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.75rem;
+    font-weight: 600;
+    position: relative; /* <--- CRITICAL: This anchors the absolute badge to the icon container */
+}
+
+.user-bottom-nav .nav-item .badge-dot {
+    position: absolute;
+    top: -2px;
+    right: 28%; /* Adjusts it nicely right over the bell icon */
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 10px;
+    min-width: 16px;
+    text-align: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}

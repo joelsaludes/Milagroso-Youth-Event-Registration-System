@@ -280,6 +280,10 @@ $notifStmt->close();
             <i class="fa-solid fa-calendar-days"></i>
             <span>Events</span>
         </a>
+        <a href="badges.php" class="nav-item">
+            <i class="fa-solid fa-award"></i>
+            <span>Badges</span>
+        </a>
         <a href="notifications.php" class="nav-item">
             <i class="fa-solid fa-bell"></i>
             <?php if ($unreadNotifCount > 0): ?>

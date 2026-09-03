@@ -3,6 +3,13 @@ session_start();
 require_once '../../Database/db_connection.php';
 require_once '../system_settings.php';
 
+require_once '../../PHPMailer/src/Exception.php';
+require_once '../../PHPMailer/src/PHPMailer.php';
+require_once '../../PHPMailer/src/SMTP.php';
+
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
@@ -38,7 +45,7 @@ if ($eventId > 0) {
     $stmt->close();
 }
 
-if (!$event || $event['registration_status'] !== 'Open') {
+if (!$event) {
     header("Location: events.php");
     exit();
 }
@@ -67,7 +74,9 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if ($existingApp) {
+    if ($event['registration_status'] !== 'Open') {
+        $error = "Registration for this event is currently " . strtolower($event['registration_status']) . ".";
+    } elseif ($existingApp) {
         $error = "You have already applied for this event.";
     } else {
         $emergencyName = trim($_POST['emergency_contact_name'] ?? '');
@@ -77,11 +86,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reason = trim($_POST['reason_for_joining'] ?? '');
         $termsAgreed = isset($_POST['terms_agreed']) ? 1 : 0;
 
+        $initialStatus = ($event['registration_method'] === 'Instant Registration') ? 'Approved' : 'Pending';
+
         if (empty($emergencyName) || empty($emergencyNumber)) {
             $error = "Please provide emergency contact details.";
         } elseif (!$termsAgreed) {
             $error = "You must agree to the event terms and conditions.";
         } else {
+            $reviewedAtValue = ($initialStatus === 'Approved') ? date('Y-m-d H:i:s') : null;
+
             $insStmt = $conn->prepare("
                 INSERT INTO event_applications (
                     event_id,
@@ -92,18 +105,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     shirt_size,
                     joined_event_before,
                     reason_for_joining,
-                    terms_agreed
-                ) VALUES (?, ?, 'Pending', ?, ?, ?, ?, ?, 1)
+                    terms_agreed,
+                    reviewed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             ");
-            $insStmt->bind_param("iisssss", $eventId, $userId, $emergencyName, $emergencyNumber, $shirtSize, $joinedBefore, $reason);
+            $insStmt->bind_param("iisssssss", $eventId, $userId, $initialStatus, $emergencyName, $emergencyNumber, $shirtSize, $joinedBefore, $reason, $reviewedAtValue);
 
             if ($insStmt->execute()) {
                 $appId = $conn->insert_id;
                 
-                $notifTitle = "Application Submitted";
-                $notifMsg = "Your application for \"" . $event['event_title'] . "\" has been submitted and is pending review.";
-                $nStmt = $conn->prepare("INSERT INTO notifications (notification_type, title, message, event_id, application_id, created_by) VALUES ('Application Submitted', ?, ?, ?, ?, 1)");
-                $nStmt->bind_param("ssii", $notifTitle, $notifMsg, $eventId, $appId);
+                $notifTitle = ($initialStatus === 'Approved') ? "Registration Successful" : "Application Submitted";
+                $notifMsg = ($initialStatus === 'Approved') 
+                    ? "Your registration for \"" . $event['event_title'] . "\" has been approved instantly." 
+                    : "Your application for \"" . $event['event_title'] . "\" has been submitted and is pending review.";
+                
+                $nStmt = $conn->prepare("INSERT INTO notifications (notification_type, title, message, event_id, application_id, created_by) VALUES (?, ?, ?, ?, ?, 1)");
+                $notifTypeVal = ($initialStatus === 'Approved') ? 'Application Approved' : 'Application Submitted';
+                $nStmt->bind_param("sssii", $notifTypeVal, $notifTitle, $notifMsg, $eventId, $appId);
                 $nStmt->execute();
                 $notifId = $conn->insert_id;
                 $nStmt->close();
@@ -113,8 +131,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $nrStmt->execute();
                 $nrStmt->close();
 
-                $success = "Application submitted successfully!";
-                $existingApp = ['application_status' => 'Pending'];
+                if ($initialStatus === 'Pending') {
+                    $adminQuery = mysqli_query($conn, "SELECT email, first_name FROM admins WHERE account_status = 'Active'");
+                    if ($adminQuery && mysqli_num_rows($adminQuery) > 0) {
+                        $systemName = setting('system_name') ?? 'Milagroso Youth System';
+                        $applicantFullName = htmlspecialchars(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+                        $eventTitle = htmlspecialchars($event['event_title']);
+                        $submissionDate = date('F d, Y g:i A');
+
+                        while ($admin = mysqli_fetch_assoc($adminQuery)) {
+                            $mail = new PHPMailer(true);
+                            try {
+                                $mail->isSMTP();
+                                $mail->Host       = 'smtp.gmail.com';
+                                $mail->SMTPAuth   = true;
+                                $mail->Username   = 'milagrosoeventregistration@gmail.com';
+                                $mail->Password   = 'xmcxzymummieddsj';
+                                $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+                                $mail->Port       = 587;
+                                $mail->SMTPOptions = array(
+                                    'ssl' => array(
+                                        'verify_peer' => false,
+                                        'verify_peer_name' => false,
+                                        'allow_self_signed' => true
+                                    )
+                                );
+
+                                $mail->setFrom('milagrosoeventregistration@gmail.com', $systemName);
+                                $mail->addAddress($admin['email'], $admin['first_name']);
+
+                                $mail->isHTML(true);
+                                $mail->Subject = '[Action Required] New Event Registration Pending Review - ' . $event['event_title'];
+                                $mail->Body    = '
+                                <!DOCTYPE html>
+                                <html>
+                                <head><meta charset="UTF-8"><title>Administrative Review Notice</title></head>
+                                <body style="margin: 0; padding: 0; background-color: #f1f5f9; font-family: \'Segoe UI\', Helvetica, Arial, sans-serif;">
+                                    <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 640px; background-color: #ffffff; margin: 40px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0;">
+                                        <tr>
+                                            <td style="background-color: #0f172a; padding: 32px 40px; text-align: left;">
+                                                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #38bdf8; font-weight: 700; display: block; margin-bottom: 6px;">Administrative Briefing</span>
+                                                <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 600;">New Application Pending Review</h1>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td style="padding: 40px; color: #334155;">
+                                                <p style="margin-top: 0; font-size: 15px; color: #1e293b; font-weight: 600;">Dear ' . htmlspecialchars($admin['first_name']) . ',</p>
+                                                <p style="line-height: 1.6; font-size: 14px; color: #475569; margin-bottom: 24px;">
+                                                    A new participant registration application has been formally submitted and is awaiting review within the <strong>' . htmlspecialchars($systemName) . '</strong> portal.
+                                                </p>
+                                                <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 24px;">
+                                                    <tr>
+                                                        <td style="padding: 20px;">
+                                                            <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                                                                <tr>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #64748b; width: 140px; font-weight: 600;">Applicant Name:</td>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #0f172a; font-weight: 700;">' . $applicantFullName . '</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #64748b; font-weight: 600;">Target Event:</td>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #0f172a; font-weight: 700;">' . $eventTitle . '</td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #64748b; font-weight: 600;">Submission Date:</td>
+                                                                    <td style="padding: 6px 0; font-size: 13px; color: #0f172a; font-weight: 600;">' . $submissionDate . '</td>
+                                                                </tr>
+                                                            </table>
+                                                        </td>
+                                                    </tr>
+                                                </table>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </body>
+                                </html>';
+                                $mail->send();
+                            } catch (Exception $e) {}
+                        }
+                    }
+                }
+
+                $success = ($initialStatus === 'Approved') ? "Successfully registered for the event!" : "Application submitted successfully!";
+                $existingApp = ['application_status' => $initialStatus];
             } else {
                 $error = "Failed to submit application. Please try again.";
             }
@@ -184,22 +282,6 @@ $dateObj = strtotime($event['event_date']);
                 <h1>Apply to Join</h1>
                 <p><?= htmlspecialchars($event['event_title']) ?></p>
             </div>
-            <div class="steps-indicator-box">
-                <div class="step-item active">
-                    <span class="num">1</span>
-                    <label>Fill Application</label>
-                </div>
-                <div class="step-divider"></div>
-                <div class="step-item">
-                    <span class="num">2</span>
-                    <label>Review</label>
-                </div>
-                <div class="step-divider"></div>
-                <div class="step-item">
-                    <span class="num">3</span>
-                    <label>Submitted</label>
-                </div>
-            </div>
         </div>
 
         <?php if (!empty($error)): ?>
@@ -210,14 +292,22 @@ $dateObj = strtotime($event['event_date']);
             <div class="left-form-content">
                 <div class="form-section-card">
                     <h2><i class="fa-regular fa-file-lines"></i> Application Form</h2>
-                    <p class="section-desc">Please fill out the form below to apply for this event.</p>
+                    <p class="section-desc">Please fill out the form below to register for this event.</p>
 
-                    <?php if ($existingApp): ?>
+                    <?php if ($event['registration_status'] !== 'Open'): ?>
+                        <div class="already-applied-banner" style="background: #fef2f2; border-color: #fecaca; color: #991b1b;">
+                            <i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i>
+                            <div>
+                                <h3>Registration is <?= htmlspecialchars($event['registration_status']) ?></h3>
+                                <p>You cannot submit an application at this time.</p>
+                            </div>
+                        </div>
+                    <?php elseif ($existingApp): ?>
                         <div class="already-applied-banner">
                             <i class="fa-solid fa-circle-check"></i>
                             <div>
                                 <h3>Application Already Submitted</h3>
-                                <p>Your application status is currently: <strong><?= htmlspecialchars($existingApp['application_status']) ?></strong></p>
+                                <p>Your status is currently: <strong><?= htmlspecialchars($existingApp['application_status']) ?></strong></p>
                             </div>
                         </div>
                     <?php else: ?>
@@ -236,29 +326,6 @@ $dateObj = strtotime($event['event_date']);
 
                             <div class="form-row-grid">
                                 <div class="form-group">
-                                    <label>Gender</label>
-                                    <input type="text" value="<?= htmlspecialchars($user['gender'] ?? '') ?>" readonly class="readonly-input">
-                                </div>
-                                <div class="form-group">
-                                    <label>Date of Birth</label>
-                                    <input type="text" value="<?= htmlspecialchars($user['birthday'] ?? '') ?>" readonly class="readonly-input">
-                                </div>
-                            </div>
-
-                            <div class="form-row-grid">
-                                <div class="form-group">
-                                    <label>Contact Number</label>
-                                    <input type="text" value="<?= htmlspecialchars($user['contact_number'] ?? '') ?>" readonly class="readonly-input">
-                                </div>
-                                <div class="form-group">
-                                    <label>Email Address</label>
-                                    <input type="text" value="<?= htmlspecialchars($user['email'] ?? '') ?>" readonly class="readonly-input">
-                                </div>
-                            </div>
-
-                            <h3 class="group-title" style="margin-top: 1.5rem;">Additional Information</h3>
-                            <div class="form-row-grid">
-                                <div class="form-group">
                                     <label>Emergency Contact Name</label>
                                     <input type="text" name="emergency_contact_name" placeholder="Enter emergency contact name" required>
                                 </div>
@@ -270,7 +337,7 @@ $dateObj = strtotime($event['event_date']);
 
                             <div class="form-row-grid">
                                 <div class="form-group">
-                                    <label>Shirt Size (for Fun Run / Event)</label>
+                                    <label>Shirt Size</label>
                                     <select name="shirt_size">
                                         <option value="Not Applicable">Not Applicable</option>
                                         <option value="XS">XS</option>
@@ -290,7 +357,7 @@ $dateObj = strtotime($event['event_date']);
                                 </div>
                             </div>
 
-                            <div class="form-group full-span" style="margin-top: 1rem;">
+                            <div class="form-group full-span" style="margin-top: 1.0rem;">
                                 <label>Why do you want to join this event? (Optional)</label>
                                 <textarea name="reason_for_joining" rows="3" placeholder="Share your motivation..."></textarea>
                             </div>
@@ -298,30 +365,18 @@ $dateObj = strtotime($event['event_date']);
                             <h3 class="group-title" style="margin-top: 1.5rem;">Terms and Conditions</h3>
                             <div class="terms-checkbox-group">
                                 <input type="checkbox" id="terms_agreed" name="terms_agreed" value="1" required>
-                                <label for="terms_agreed">I have read and agree to the event terms and conditions. <a href="terms.php" target="_blank">View Terms and Conditions</a></label>
+                                <label for="terms_agreed">I have read and agree to the event terms and conditions. <a href="terms.php" target="_blank">View Terms</a></label>
                             </div>
 
                             <button type="submit" class="btn-submit-application">
-                                <i class="fa-solid fa-paper-plane"></i> Submit Application
+                                <i class="fa-solid fa-paper-plane"></i> <?= ($event['registration_method'] === 'Instant Registration') ? 'Complete Registration' : 'Submit Application' ?>
                             </button>
-                            <p class="admin-review-note"><i class="fa-solid fa-shield-halved"></i> Your application will be reviewed by the admin.</p>
+                            <p class="admin-review-note">
+                                <i class="fa-solid fa-shield-halved"></i> 
+                                <?= ($event['registration_method'] === 'Instant Registration') ? 'This event uses instant registration. You will be approved immediately.' : 'Your application will be reviewed by the admin.' ?>
+                            </p>
                         </form>
                     <?php endif; ?>
-                </div>
-
-                <div class="security-info-box">
-                    <div class="sec-left">
-                        <i class="fa-solid fa-shield-cat"></i>
-                        <div>
-                            <h3>Your application is safe with us.</h3>
-                            <p>We value your privacy and ensure that your information is used solely for event registration purposes.</p>
-                        </div>
-                    </div>
-                    <div class="sec-right">
-                        <span><i class="fa-solid fa-circle-check"></i> Information is secure and confidential</span>
-                        <span><i class="fa-solid fa-circle-check"></i> Reviewed fairly by the admin</span>
-                        <span><i class="fa-solid fa-circle-check"></i> You will be notified via email or in-app notification</span>
-                    </div>
                 </div>
             </div>
 
@@ -339,39 +394,6 @@ $dateObj = strtotime($event['event_date']);
                         <li><i class="fa-solid fa-users"></i> <?= number_format($approvedCount) ?> / <?= number_format($maxParticipants) ?> slots filled</li>
                     </ul>
                 </div>
-
-                <div class="summary-card">
-                    <h3>Application Process</h3>
-                    <div class="process-steps-list">
-                        <div class="proc-item">
-                            <i class="fa-regular fa-file-lines"></i>
-                            <div>
-                                <strong>Submit Application</strong>
-                                <p>Fill out the application form and submit.</p>
-                            </div>
-                        </div>
-                        <div class="proc-item">
-                            <i class="fa-regular fa-user-check"></i>
-                            <div>
-                                <strong>Review by Admin</strong>
-                                <p>Your application will be reviewed by the admin.</p>
-                            </div>
-                        </div>
-                        <div class="proc-item">
-                            <i class="fa-regular fa-bell"></i>
-                            <div>
-                                <strong>Get Notified</strong>
-                                <p>You will be notified once your application is approved.</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="summary-card">
-                    <h3>Need Help?</h3>
-                    <p style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 1rem;">If you have any questions or need assistance, feel free to contact us.</p>
-                    <a href="mailto:<?= setting_html('footer_email') ?>" class="btn-contact-support"><i class="fa-solid fa-headset"></i> Contact Us</a>
-                </div>
             </div>
         </div>
     </main>
@@ -385,10 +407,14 @@ $dateObj = strtotime($event['event_date']);
             <i class="fa-solid fa-calendar-days"></i>
             <span>Events</span>
         </a>
+        <a href="badges.php" class="nav-item">
+            <i class="fa-solid fa-award"></i>
+            <span>Badges</span>
+        </a>
         <a href="notifications.php" class="nav-item">
             <i class="fa-solid fa-bell"></i>
             <?php if ($unreadNotifCount > 0): ?>
-                <span class="badge-dot"><?= $unreadNotifCount ?></span>
+                <span class="notification-badge"><?= $unreadNotifCount ?></span>
             <?php endif; ?>
             <span>Notifications</span>
         </a>
@@ -401,8 +427,8 @@ $dateObj = strtotime($event['event_date']);
     <?php if (!empty($success)): ?>
     <script>
         Swal.fire({
-            title: "Application Submitted!",
-            text: "Your application has been successfully submitted and is pending admin review.",
+            title: "<?= ($event['registration_method'] === 'Instant Registration') ? 'Registration Successful!' : 'Application Submitted!' ?>",
+            text: "<?= ($event['registration_method'] === 'Instant Registration') ? 'You have successfully joined the event instantly.' : 'Your application has been successfully submitted and is pending admin review.' ?>",
             icon: "success",
             confirmButtonText: "View Event Details"
         }).then((result) => {

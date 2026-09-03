@@ -319,30 +319,37 @@ body::after {
     text-align: center;
 }
 
-@media (max-width: 868px) {
+@media (max-width: 1024px) {
+    body {
+        align-items: center;
+        padding: 1rem;
+    }
     #login-container {
         grid-template-columns: 1fr;
-        max-width: 480px;
+        width: 100%;
+        max-width: 100%;
     }
     .login-banner-side {
-        display: none;
+        display: none !important;
     }
     .login-form-side {
-        padding: 2.5rem 1.75rem 2rem 1.75rem;
+        padding: 2.5rem 2rem;
     }
 }
 
 @media (max-width: 480px) {
     body {
-        padding: 1rem 0.5rem;
+        padding: 0.75rem;
     }
     #login-container {
-        border-radius: 16px;
+        border-radius: 20px;
+        width: 100%;
+        max-width: 100%;
     }
     .login-form-side {
-        padding: 2rem 1.25rem 1.5rem 1.25rem;
+        padding: 2rem 1.25rem;
     }
     .form-main-title {
-        font-size: 1.35rem;
+        font-size: 1.5rem;
     }
 }

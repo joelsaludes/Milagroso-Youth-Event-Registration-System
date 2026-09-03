@@ -2,6 +2,7 @@
 session_start();
 require_once '../../Database/db_connection.php';
 require_once '../system_settings.php';
+require_once __DIR__ . '/../badge_helper.php';
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
@@ -103,6 +104,19 @@ if ($row = $stmt->get_result()->fetch_assoc()) {
     $unreadNotifCount = (int) $row['unread'];
 }
 $stmt->close();
+
+$badgePreviewStmt = $conn->prepare("
+    SELECT b.badge_name, b.icon_emoji 
+    FROM user_badges ub 
+    JOIN badges b ON b.badge_id = ub.badge_id 
+    WHERE ub.user_id = ? 
+    ORDER BY ub.earned_at DESC 
+    LIMIT 3
+");
+$badgePreviewStmt->bind_param("i", $userId);
+$badgePreviewStmt->execute();
+$previewBadges = $badgePreviewStmt->get_result();
+$badgePreviewStmt->close();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -235,6 +249,23 @@ $stmt->close();
             </div>
 
             <div class="right-column-content">
+                <div class="sidebar-card achievements-preview-sidebar-card">
+                    <h2><i class="fa-solid fa-medal" style="color: #f25c43;"></i> My Achievements</h2>
+                    <div class="achievements-preview-list">
+                        <?php if ($previewBadges && $previewBadges->num_rows > 0): ?>
+                            <?php while ($pb = $previewBadges->fetch_assoc()): ?>
+                                <div class="achievement-preview-pill">
+                                    <span class="achievement-emoji"><?= htmlspecialchars($pb['icon_emoji']) ?></span>
+                                    <span class="achievement-name"><?= htmlspecialchars($pb['badge_name']) ?></span>
+                                </div>
+                            <?php endwhile; ?>
+                        <?php else: ?>
+                            <p class="empty-achievements-text">Attend your first event to start unlocking badges!</p>
+                        <?php endif; ?>
+                    </div>
+                    <a href="badges.php" class="view-all-badges-link">View All Badges &gt;</a>
+                </div>
+
                 <div class="sidebar-card">
                     <h2>Quick Stats</h2>
                     <div class="stat-item-row">
@@ -287,6 +318,10 @@ $stmt->close();
         <a href="events.php" class="nav-item">
             <i class="fa-solid fa-calendar-days"></i>
             <span>Events</span>
+        </a>
+        <a href="badges.php" class="nav-item">
+            <i class="fa-solid fa-award"></i>
+            <span>Badges</span>
         </a>
         <a href="notifications.php" class="nav-item">
             <i class="fa-solid fa-bell"></i>

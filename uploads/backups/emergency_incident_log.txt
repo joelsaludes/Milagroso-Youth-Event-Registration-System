@@ -1,0 +1,2 @@
+[2026-08-24 12:49:09] Emergency Failure: No connection could be made because the target machine actively refused it
+[2026-08-24 12:49:14] Emergency Failure: No connection could be made because the target machine actively refused it

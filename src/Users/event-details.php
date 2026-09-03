@@ -126,17 +126,23 @@ $dateObj = strtotime($event['event_date']);
                 <p><?= htmlspecialchars($event['short_description'] ?? '') ?></p>
             </div>
             <div class="hero-action-box">
-                <span class="badge-status <?= strtolower($event['registration_status']) ?>">
-                    <?= htmlspecialchars($event['registration_status']) ?>
+                <?php 
+                $regStatus = trim($event['registration_status']); 
+                ?>
+                <span class="badge-status <?= strtolower(str_replace(' ', '-', $regStatus)) ?>">
+                    <?= htmlspecialchars($regStatus) ?>
                 </span>
+
                 <?php if ($userApplication): ?>
                     <button type="button" class="btn-action-main applied" disabled>
                         <i class="fa-solid fa-check"></i> Status: <?= htmlspecialchars($userApplication['application_status']) ?>
                     </button>
-                <?php elseif ($event['registration_status'] === 'Open'): ?>
+                <?php elseif ($regStatus === 'Open'): ?>
                     <a href="apply-event.php?id=<?= $eventId ?>" class="btn-action-main">
                         <i class="fa-solid fa-user-plus"></i> Apply to Join
                     </a>
+                <?php elseif ($regStatus === 'Not Yet Open' || $regStatus === 'Upcoming'): ?>
+                    <button type="button" class="btn-action-main not-yet-open" disabled>Registration Not Yet Open</button>
                 <?php else: ?>
                     <button type="button" class="btn-action-main closed" disabled>Registration Closed</button>
                 <?php endif; ?>
@@ -206,7 +212,7 @@ $dateObj = strtotime($event['event_date']);
                         <div class="dt-row"><span>Age Requirement</span> <strong><?= ($event['minimum_age'] ? $event['minimum_age'] : 12) ?> – <?= ($event['maximum_age'] ? $event['maximum_age'] : 30) ?> years old</strong></div>
                         <div class="dt-row"><span>Dress Code</span> <strong><?= htmlspecialchars($event['dress_code'] ?? 'Casual / Comfortable') ?></strong></div>
                         <div class="dt-row"><span>What to Bring</span> <strong><?= htmlspecialchars($event['what_to_bring'] ?? 'Valid ID, Water Bottle') ?></strong></div>
-                        <div class="dt-row"><span>Contact Person</span> <strong><?= htmlspecialchars($event['contact_person'] ?? 'SK Chairperson') ?> (<?= htmlspecialchars($event['contact_number'] ?? '09XXXXXXXXX') ?>)</strong></div>
+                        <div class="dt-row"><span>Contact Person</span> <strong><?= htmlspecialchars($event['contact_person'] ?? 'SK Chairperson') ?> <?= htmlspecialchars($event['contact_number'] ?? '') ?></strong></div>
                     </div>
                 </div>
 
@@ -306,6 +312,10 @@ $dateObj = strtotime($event['event_date']);
         <a href="events.php" class="nav-item active">
             <i class="fa-solid fa-calendar-days"></i>
             <span>Events</span>
+        </a>
+        <a href="badges.php" class="nav-item">
+            <i class="fa-solid fa-award"></i>
+            <span>Badges</span>
         </a>
         <a href="notifications.php" class="nav-item">
             <i class="fa-solid fa-bell"></i>

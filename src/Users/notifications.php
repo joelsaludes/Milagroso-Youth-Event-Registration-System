@@ -37,7 +37,7 @@ $sql = "
 ";
 
 if ($filter === 'updates') {
-    $sql .= " AND n.notification_type IN ('Event Updated', 'Announcement', 'Team Updated')";
+    $sql .= " AND (n.notification_type IN ('Event Updated', 'Announcement', 'Team Updated', 'certificate'))";
 } elseif ($filter === 'events') {
     $sql .= " AND n.notification_type IN ('New Event', 'Application Submitted', 'Application Approved', 'Application Declined', 'Application Cancelled')";
 } elseif ($filter === 'reminders') {
@@ -83,7 +83,7 @@ while ($crow = $cRes->fetch_assoc()) {
         $counts['all'] += (int)$crow['cnt'];
         
         $type = $crow['notification_type'];
-        if (in_array($type, ['Event Updated', 'Announcement', 'Team Updated'])) $counts['updates'] += (int)$crow['cnt'];
+        if (in_array($type, ['Event Updated', 'Announcement', 'Team Updated', 'certificate'])) $counts['updates'] += (int)$crow['cnt'];
         elseif (in_array($type, ['New Event', 'Application Submitted', 'Application Approved', 'Application Declined', 'Application Cancelled'])) $counts['events'] += (int)$crow['cnt'];
         elseif ($type === 'Event Reminder') $counts['reminders'] += (int)$crow['cnt'];
         elseif ($type === 'General') $counts['system'] += (int)$crow['cnt'];
@@ -163,23 +163,34 @@ $cStmt->close();
                         $isUnread = ((int)$n['is_read'] === 0);
                         $type = $n['notification_type'];
                         $badgeLabel = 'General';
-                        if (in_array($type, ['New Event', 'Application Submitted', 'Application Approved', 'Application Declined'])) {
+                        
+                        $targetLink = 'javascript:void(0);';
+                        if ($type === 'certificate') {
+                            $badgeLabel = 'Certificate';
+                            $targetLink = 'badges.php';
+                        } elseif (in_array($type, ['New Event', 'Application Submitted', 'Application Approved', 'Application Declined'])) {
                             $badgeLabel = 'Event';
-                        } elseif (in_array($type, ['Event Updated', 'Announcement'])) {
+                            $targetLink = 'events.php';
+                        } elseif (in_array($type, ['Event Updated', 'Announcement', 'Team Updated'])) {
                             $badgeLabel = 'Updates';
                         } elseif ($type === 'Event Reminder') {
                             $badgeLabel = 'Reminder';
+                            $targetLink = 'events.php';
                         } elseif ($type === 'General') {
                             $badgeLabel = 'System';
                         }
                     ?>
-                    <div class="notification-item-card <?= $isUnread ? 'unread' : '' ?>">
+                    <a href="<?= $targetLink ?>" class="notification-item-card <?= $isUnread ? 'unread' : '' ?>" style="text-decoration: none; color: inherit; display: flex; align-items: flex-start; position: relative;">
                         <?php if ($isUnread): ?>
                             <span class="unread-dot"></span>
                         <?php endif; ?>
                         
-                        <div class="notif-type-icon-box">
-                            <i class="fa-solid fa-bell"></i>
+                        <div class="notif-type-icon-box" style="background: <?= $type === 'certificate' ? '#e0f2fe' : '#f1f5f9' ?>; color: <?= $type === 'certificate' ? '#0284c7' : '#64748b' ?>;">
+                            <?php if ($type === 'certificate'): ?>
+                                <i class="fa-solid fa-certificate"></i>
+                            <?php else: ?>
+                                <i class="fa-solid fa-bell"></i>
+                            <?php endif; ?>
                         </div>
 
                         <div class="notif-content-box">
@@ -191,7 +202,7 @@ $cStmt->close();
                         <div class="notif-badge-tag <?= strtolower($badgeLabel) ?>">
                             <?= $badgeLabel ?>
                         </div>
-                    </div>
+                    </a>
                 <?php endforeach; ?>
             <?php else: ?>
                 <div class="empty-state-card">
@@ -211,6 +222,10 @@ $cStmt->close();
         <a href="events.php" class="nav-item">
             <i class="fa-solid fa-calendar-days"></i>
             <span>Events</span>
+        </a>
+        <a href="badges.php" class="nav-item">
+            <i class="fa-solid fa-award"></i>
+            <span>Badges</span>
         </a>
         <a href="notifications.php" class="nav-item active">
             <i class="fa-solid fa-bell"></i>

@@ -7,6 +7,7 @@ $message = '';
 $error = '';
 $login_success = false;
 $attempted = false;
+$user_role = '';
 
 function setting_asset($path, $default = '')
 {
@@ -43,30 +44,55 @@ if (isset($_SESSION['lockout_time']) && time() < $_SESSION['lockout_time']) {
     if(empty($email) || empty($password)){
         $error = "Please fill in all fields.";
     } else {
-        $sql = "SELECT * FROM users WHERE email = ?";
-        $stmt = $conn->prepare($sql);
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
-        $result = $stmt->get_result();
+        $admin_sql = "SELECT * FROM admins WHERE email = ? AND account_status = 'Active'";
+        $admin_stmt = $conn->prepare($admin_sql);
+        $admin_stmt->bind_param("s", $email);
+        $admin_stmt->execute();
+        $admin_res = $admin_stmt->get_result();
 
-        if($result->num_rows === 1){
-            $user = $result->fetch_assoc();
-            if(password_verify($password, $user['password'])){
-                
+        if($admin_res->num_rows === 1){
+            $admin = $admin_res->fetch_assoc();
+            if(password_verify($password, $admin['password'])){
                 $_SESSION['login_attempts'] = 0;
                 unset($_SESSION['lockout_time']);
 
-                $_SESSION['user_id'] = $user['user_id'];
-                $_SESSION['first_name'] = $user['first_name'];
-                $_SESSION['last_name'] = $user['last_name'];
-                $_SESSION['email'] = $user['email'];
+                $_SESSION['admin_id'] = $admin['admin_id'];
+                $_SESSION['first_name'] = $admin['first_name'];
+                $_SESSION['last_name'] = $admin['last_name'];
+                $_SESSION['email'] = $admin['email'];
+                $_SESSION['admin_logged_in'] = true;
 
                 $login_success = true;
+                $user_role = 'admin';
             } else {
                 handleFailedLogin($max_attempts, $lockout_time, $error);
             }
         } else {
-            handleFailedLogin($max_attempts, $lockout_time, $error);
+            $user_sql = "SELECT * FROM users WHERE email = ?";
+            $user_stmt = $conn->prepare($user_sql);
+            $user_stmt->bind_param("s", $email);
+            $user_stmt->execute();
+            $user_res = $user_stmt->get_result();
+
+            if($user_res->num_rows === 1){
+                $user = $user_res->fetch_assoc();
+                if(password_verify($password, $user['password'])){
+                    $_SESSION['login_attempts'] = 0;
+                    unset($_SESSION['lockout_time']);
+
+                    $_SESSION['user_id'] = $user['user_id'];
+                    $_SESSION['first_name'] = $user['first_name'];
+                    $_SESSION['last_name'] = $user['last_name'];
+                    $_SESSION['email'] = $user['email'];
+
+                    $login_success = true;
+                    $user_role = 'user';
+                } else {
+                    handleFailedLogin($max_attempts, $lockout_time, $error);
+                }
+            } else {
+                handleFailedLogin($max_attempts, $lockout_time, $error);
+            }
         }
     }
 }
@@ -93,6 +119,21 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
     <link rel="icon" href="<?= htmlspecialchars($favicon, ENT_QUOTES, 'UTF-8') ?>" type="image/png">
     <link rel="stylesheet" href="../../CSS/Users/login.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+    <style>
+        .email-status-hint {
+            font-size: 0.82rem;
+            margin-top: 4px;
+            margin-bottom: 8px;
+            display: block;
+            font-weight: 600;
+        }
+        .email-status-hint.invalid {
+            color: #dc2626;
+        }
+        .email-status-hint.valid {
+            color: #16a34a;
+        }
+    </style>
 </head>
 <body>
  
@@ -102,14 +143,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
     </div>
     
     <div id="login-container">
-        <a href="../../index.php" class="back-home-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="19" y1="12" x2="5" y2="12"></line>
-                <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
-            Back to Home
-        </a>
-
+        
         <div class="login-banner-side">
             <h2>Welcome back</h2>
             <p>Empowering the youth, one step at a time. Log in to connect with your community.</p>
@@ -122,7 +156,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
                 <span><?= setting_html('system_short_name') ?></span>
             </div>
 
-           <h1 class="form-main-title">Log In</h1>
+            <h1 class="form-main-title">Log In</h1>
             <p class="form-subtitle">Log in with your data that you entered during your registration</p>
 
             <?php if (!empty($error)): ?>
@@ -132,10 +166,10 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
             <form id="login-form" action="login.php" method="POST" novalidate>
                 <label for="email">Enter your email address</label>
                 <input type="email" id="email" name="email" placeholder="name@example.com">
+                <span id="email-hint" class="email-status-hint" style="display: none;"></span>
                 
                 <label for="password">Enter your password</label>
                 <input type="password" id="password" name="password" placeholder="At least 8 characters">
-                <span id="password-hint" style="display: none; font-size: 0.85rem; color: #666; margin-top: 4px; margin-bottom: 8px;">Password must be at least 8 characters</span>
                 
                 <div class="password-toggle-group">
                     <input type="checkbox" id="show-password">
@@ -181,9 +215,36 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
         const loadingOverlay = document.getElementById('loading-overlay');
         const loadingText = document.getElementById('loading-text');
         const emailInput = document.getElementById('email');
+        const emailHint = document.getElementById('email-hint');
         const passwordInput = document.getElementById('password');
-        const passwordHint = document.getElementById('password-hint');
         const showPasswordCheckbox = document.getElementById('show-password');
+
+        emailInput.addEventListener('input', function() {
+            const val = this.value;
+            if (val.trim() === '') {
+                emailHint.style.display = 'none';
+                return;
+            }
+            
+            emailHint.style.display = 'block';
+
+            if (/\s/.test(val)) {
+                emailHint.innerText = "⚠ Email must not contain spaces";
+                emailHint.className = "email-status-hint invalid";
+            } else if (!val.includes('@') || !val.includes('.')) {
+                emailHint.innerText = "⚠ Invalid email format (missing '@' or '.')";
+                emailHint.className = "email-status-hint invalid";
+            } else {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (emailRegex.test(val)) {
+                    emailHint.innerText = "✓ Valid email format";
+                    emailHint.className = "email-status-hint valid";
+                } else {
+                    emailHint.innerText = "⚠ Invalid email format";
+                    emailHint.className = "email-status-hint invalid";
+                }
+            }
+        });
 
         if (showPasswordCheckbox && passwordInput) {
             showPasswordCheckbox.addEventListener('change', function() {
@@ -254,10 +315,14 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
 
                 setTimeout(function() {
                     <?php if ($login_success): ?>
-                        notificationCenter.publish('login:success', 'Login successful for user: ' + '<?php echo $_SESSION['email']; ?>');
+                        notificationCenter.publish('login:success', 'Login successful for: ' + '<?php echo $_SESSION['email']; ?>');
                         showLoading("Login successful, redirecting...");
                         setTimeout(function() {
-                            window.location.href = 'home.php';
+                            <?php if ($user_role === 'admin'): ?>
+                                window.location.href = '../Admins/dashboard.php';
+                            <?php else: ?>
+                                window.location.href = 'home.php';
+                            <?php endif; ?>
                         }, 1000);
                     <?php else: ?>
                         notificationCenter.publish('login:failed', 'Login failed: Invalid credentials.');
@@ -268,16 +333,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
         <?php endif; ?>
 
         passwordInput.addEventListener('focus', function() {
-            if (passwordHint) {
-                passwordHint.style.display = 'block';
-            }
             pauseVideo();
-        });
-
-        passwordInput.addEventListener('blur', function() {
-            if (passwordHint) {
-                passwordHint.style.display = 'none';
-            }
         });
 
         const videoElement = document.querySelector('.banner-video');
