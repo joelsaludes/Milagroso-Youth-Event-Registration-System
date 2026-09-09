@@ -364,6 +364,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
                 isTyping = true;
                 videoElement.pause();
             }
+            
         }
 
         function playVideo() {
