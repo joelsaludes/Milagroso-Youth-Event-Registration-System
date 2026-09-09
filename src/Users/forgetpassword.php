@@ -23,13 +23,34 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $error = "Invalid email format.";
         } else {
-            $stmt = $conn->prepare("SELECT user_id, first_name FROM users WHERE email = ?");
+            $stmt = $conn->prepare("SELECT admin_id AS user_id, first_name FROM admins WHERE email = ? AND account_status = 'Active'");
             $stmt->bind_param("s", $email);
             $stmt->execute();
             $result = $stmt->get_result();
 
+            $user_found = false;
+            $user = null;
+
             if ($result->num_rows > 0) {
                 $user = $result->fetch_assoc();
+                $user_found = true;
+                $account_table = 'admins';
+            } else {
+                $stmt->close();
+                $stmt = $conn->prepare("SELECT user_id, first_name FROM users WHERE email = ?");
+                $stmt->bind_param("s", $email);
+                $stmt->execute();
+                $result = $stmt->get_result();
+
+                if ($result->num_rows > 0) {
+                    $user = $result->fetch_assoc();
+                    $user_found = true;
+                    $account_table = 'users';
+                }
+            }
+
+            if ($user_found) {
+                $_SESSION['reset_table'] = $account_table;
                 
                 $otp = rand(100000, 999999);
 
@@ -151,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         $new_password = $_POST['new_password'];
         $confirm_password = $_POST['confirm_password'];
         $email = $_SESSION['reset_email'] ?? '';
+        $table = $_SESSION['reset_table'] ?? 'users';
 
         $step = 3;
 
@@ -169,7 +191,11 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
         } else {
             $hashed_password = password_hash($new_password, PASSWORD_BCRYPT);
             
-            $update = $conn->prepare("UPDATE users SET password = ? WHERE email = ?");
+            $update_sql = ($table === 'admins') 
+                ? "UPDATE admins SET password = ? WHERE email = ?" 
+                : "UPDATE users SET password = ? WHERE email = ?";
+
+            $update = $conn->prepare($update_sql);
             $update->bind_param("ss", $hashed_password, $email);
             
             if ($update->execute()) {
@@ -178,6 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 unset($_SESSION['otp_expiry']);
                 unset($_SESSION['otp_verified']);
                 unset($_SESSION['recovery_step']);
+                unset($_SESSION['reset_table']);
                 $success_reset = true;
             } else {
                 $error = "Something went wrong. Please try again.";
@@ -222,8 +249,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.15);
             outline: none;
         }
-
-        /* Password Requirements Grid Styles (Custom Ordered) */
         .password-requirements-grid {
             display: flex;
             gap: 6px;
@@ -250,15 +275,12 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
             transition: color 0.3s ease;
             white-space: nowrap;
         }
-        
-        /* Active Met State (Bar and Label transform to green together) */
         .req-item.met .req-bar {
             background: #10b981;
         }
         .req-item.met .req-label {
             color: #15803d;
         }
-
         .loading-bars-wrapper {
             display: flex;
             align-items: center;
@@ -408,22 +430,18 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                                     <input type="password" id="new_password" name="new_password" class="form-input" placeholder="Enter secure password" required>
                                     
                                     <div class="password-requirements-grid">
-                                        <!-- 1st: Capital letter -->
                                         <div class="req-item" id="req-capital">
                                             <div class="req-bar"></div>
                                             <span class="req-label">Capital</span>
                                         </div>
-                                        <!-- 2nd: Small letter -->
                                         <div class="req-item" id="req-small">
                                             <div class="req-bar"></div>
                                             <span class="req-label">Small</span>
                                         </div>
-                                        <!-- 3rd: Number -->
                                         <div class="req-item" id="req-number">
                                             <div class="req-bar"></div>
                                             <span class="req-label">Number</span>
                                         </div>
-                                        <!-- 4th: 8+ characters -->
                                         <div class="req-item" id="req-length">
                                             <div class="req-bar"></div>
                                             <span class="req-label">8+ chars</span>
@@ -436,7 +454,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                                     <input type="password" id="confirm_password" name="confirm_password" class="form-input" placeholder="Confirm new password" required>
                                 </div>
 
-                                <!-- Show Password Checkbox -->
                                 <div class="form-group" style="display: flex; align-items: center; gap: 8px; margin-top: -5px; margin-bottom: 15px;">
                                     <input type="checkbox" id="show_password" style="cursor: pointer; width: 16px; height: 16px;">
                                     <label for="show_password" style="font-size: 13px; color: #64748b; cursor: pointer; user-select: none;">Show Password</label>
@@ -535,7 +552,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 const hasNumber = /[0-9]/.test(val);
                 const hasLength = val.length >= 8;
 
-                // Toggle 'met' class for each individual requirement order
                 reqCapital.classList.toggle('met', hasUpper);
                 reqSmall.classList.toggle('met', hasLower);
                 reqNumber.classList.toggle('met', hasNumber);

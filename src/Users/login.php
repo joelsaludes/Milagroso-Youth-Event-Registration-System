@@ -136,7 +136,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
     </style>
 </head>
 <body>
- 
+
     <div id="loading-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255, 255, 255, 0.9); z-index: 9999; justify-content: center; align-items: center; flex-direction: column;">
         <div id="lottie-loading" style="width: 150px; height: 150px;"></div>
         <p id="loading-text" style="margin-top: 1rem; font-family: var(--font-heading); font-weight: 700; color: var(--text-dark);">Verifying credentials...</p>
@@ -207,9 +207,25 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
 
         const notificationCenter = new NotificationCenter();
 
-        notificationCenter.subscribe('login:attempt', (msg) => console.log("[EVENT]", msg));
-        notificationCenter.subscribe('login:success', (msg) => console.log("[EVENT]", msg));
-        notificationCenter.subscribe('login:failed', (msg) => console.log("[EVENT]", msg));
+        notificationCenter.subscribe('login:validate', (data) => {
+            console.log("Validating username and password...");
+        });
+
+        notificationCenter.subscribe('login:attempt', (email) => {
+            const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            console.log(`Audit log: Login attempt at ${timeString}`);
+        });
+
+        notificationCenter.subscribe('login:success', (name) => {
+            console.log(`Welcome, ${name}!`);
+        });
+
+        notificationCenter.subscribe('login:attempt', (email) => {
+            const lambdaHandler = (msg) => {
+                console.log(`Lambda: ${msg}`);
+            };
+            lambdaHandler("Login attempt detected!");
+        });
 
         const loginForm = document.getElementById('login-form');
         const loadingOverlay = document.getElementById('loading-overlay');
@@ -284,6 +300,8 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
                 loginForm.parentNode.insertBefore(errorDiv, loginForm);
             }
 
+            notificationCenter.publish('login:validate', {});
+
             if (emailVal === '' && passwordVal === '') {
                 e.preventDefault();
                 errorDiv.innerText = "Please fill in all fields.";
@@ -305,7 +323,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
                 return;
             }
 
-            notificationCenter.publish('login:attempt', 'Login attempted with email: ' + emailVal);
+            notificationCenter.publish('login:attempt', emailVal);
             showLoading("Verifying credentials...");
         });
 
@@ -315,7 +333,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
 
                 setTimeout(function() {
                     <?php if ($login_success): ?>
-                        notificationCenter.publish('login:success', 'Login successful for: ' + '<?php echo $_SESSION['email']; ?>');
+                        notificationCenter.publish('login:success', '<?php echo $_SESSION['first_name']; ?>');
                         showLoading("Login successful, redirecting...");
                         setTimeout(function() {
                             <?php if ($user_role === 'admin'): ?>

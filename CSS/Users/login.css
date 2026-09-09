@@ -31,7 +31,7 @@ body {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 1.5rem 1rem;
+    padding: 1rem;
     position: relative;
     overflow-x: hidden;
 }
@@ -39,9 +39,9 @@ body {
 body::before {
     content: "★";
     position: absolute;
-    top: 8%;
-    left: 8%;
-    font-size: 2.5rem;
+    top: 5%;
+    left: 5%;
+    font-size: 2rem;
     color: var(--accent-orange);
     z-index: 0;
     opacity: 0.8;
@@ -50,9 +50,9 @@ body::before {
 body::after {
     content: "★";
     position: absolute;
-    bottom: 8%;
-    right: 8%;
-    font-size: 3rem;
+    bottom: 5%;
+    right: 5%;
+    font-size: 2.5rem;
     color: var(--accent-blue);
     z-index: 0;
     opacity: 0.8;
@@ -321,35 +321,33 @@ body::after {
 
 @media (max-width: 1024px) {
     body {
+        padding: 0.75rem;
         align-items: center;
-        padding: 1rem;
     }
     #login-container {
         grid-template-columns: 1fr;
         width: 100%;
-        max-width: 100%;
+        max-width: 380px;
+        margin: 0 auto;
+        border-radius: 20px;
     }
     .login-banner-side {
         display: none !important;
     }
     .login-form-side {
-        padding: 2.5rem 2rem;
+        padding: 2rem 1.25rem;
     }
 }
 
 @media (max-width: 480px) {
     body {
-        padding: 0.75rem;
+        padding: 0.5rem;
     }
     #login-container {
-        border-radius: 20px;
-        width: 100%;
         max-width: 100%;
+        border-radius: 16px;
     }
     .login-form-side {
-        padding: 2rem 1.25rem;
-    }
-    .form-main-title {
-        font-size: 1.5rem;
+        padding: 1.75rem 1rem;
     }
 }
