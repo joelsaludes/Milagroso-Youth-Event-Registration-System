@@ -333,6 +333,57 @@ if (newPasswordInput && confirmPasswordInput && submitRegisterBtn) {
     confirmPasswordInput.addEventListener('input', validatePass);
 }
 
+const contactNumberInput = document.getElementById('contact_number');
+if (contactNumberInput) {
+    contactNumberInput.addEventListener('input', function() {
+        this.value = this.value.replace(/[^0-9]/g, '');
+        if (this.value.length > 11) {
+            this.value = this.value.slice(0, 11);
+        }
+    });
+}
+
+
+
+document.addEventListener('youthRegistered', function(e) {
+    console.log(`Handler 1: Database record prepared for email: ${e.detail.email}`);
+});
+document.addEventListener('youthRegistered', function(e) {
+    console.log(`Handler 2: Profile slot assigned to member: ${e.detail.name} (Role: ${e.detail.classification})`);
+});
+document.addEventListener('youthRegistered', function(e) {
+    console.log(`Handler 3: Community event access bundle successfully unlocked.`);
+});
+
+document.addEventListener('youthRegistered', (e) => {
+    const lambdaHandler = (msg) => {
+        console.log(`Lambda : ${msg} [Timestamp: ${e.detail.timestamp}]`);
+    };
+    lambdaHandler("Native CustomEvent triggered successfully!");
+});
+
+const regFormElement = document.querySelector('form');
+if (regFormElement) {
+    regFormElement.addEventListener('submit', function(event) {
+       
+        const inputName = document.getElementById('first_name')?.value || 'Member';
+        const inputEmail = document.getElementById('email')?.value || 'user@example.com';
+        const inputClassification = document.getElementById('youth_classification')?.value || 'General';
+
+        const eventData = {
+            name: inputName,
+            email: inputEmail,
+            classification: inputClassification,
+            timestamp: new Date().toLocaleTimeString()
+        };
+
+        console.log("Event: Barangay youth registration form successfully submitted");
+
+        const customEvent = new CustomEvent('youthRegistered', { detail: eventData });
+        document.dispatchEvent(customEvent);
+    });
+}
+
 <?php if ($registration_success): ?>
 Swal.fire({
     title: "Registration Successful!",

@@ -35,6 +35,65 @@ $lockout_time = 30;
 if (isset($_SESSION['lockout_time']) && time() < $_SESSION['lockout_time']) {
     $remaining_time = $_SESSION['lockout_time'] - time();
     $error = "Too many failed login attempts. Please try again in " . $remaining_time . " seconds.";
+} elseif ($_SERVER['REQUEST_METHOD'] == "POST" && isset($_POST['google_credential'])) {
+    $attempted = true;
+    $id_token = $_POST['google_credential'];
+    $url = "https://oauth2.googleapis.com/tokeninfo?id_token=" . urlencode($id_token);
+    $response = @file_get_contents($url);
+
+    if ($response !== false) {
+        $payload = json_decode($response, true);
+        if (isset($payload['email'])) {
+            $google_email = $payload['email'];
+
+            $admin_sql = "SELECT * FROM admins WHERE email = ? AND account_status = 'Active'";
+            $admin_stmt = $conn->prepare($admin_sql);
+            $admin_stmt->bind_param("s", $google_email);
+            $admin_stmt->execute();
+            $admin_res = $admin_stmt->get_result();
+
+            if ($admin_res->num_rows === 1) {
+                $admin = $admin_res->fetch_assoc();
+                $_SESSION['login_attempts'] = 0;
+                unset($_SESSION['lockout_time']);
+
+                $_SESSION['admin_id'] = $admin['admin_id'];
+                $_SESSION['first_name'] = $admin['first_name'];
+                $_SESSION['last_name'] = $admin['last_name'];
+                $_SESSION['email'] = $admin['email'];
+                $_SESSION['admin_logged_in'] = true;
+
+                $login_success = true;
+                $user_role = 'admin';
+            } else {
+                $user_sql = "SELECT * FROM users WHERE email = ?";
+                $user_stmt = $conn->prepare($user_sql);
+                $user_stmt->bind_param("s", $google_email);
+                $user_stmt->execute();
+                $user_res = $user_stmt->get_result();
+
+                if ($user_res->num_rows === 1) {
+                    $user = $user_res->fetch_assoc();
+                    $_SESSION['login_attempts'] = 0;
+                    unset($_SESSION['lockout_time']);
+
+                    $_SESSION['user_id'] = $user['user_id'];
+                    $_SESSION['first_name'] = $user['first_name'];
+                    $_SESSION['last_name'] = $user['last_name'];
+                    $_SESSION['email'] = $user['email'];
+
+                    $login_success = true;
+                    $user_role = 'user';
+                } else {
+                    $error = "This Google email address is not registered in the system.";
+                }
+            }
+        } else {
+            $error = "Google authentication failed.";
+        }
+    } else {
+        $error = "Unable to verify Google credential.";
+    }
 } elseif($_SERVER['REQUEST_METHOD'] == "POST") {
     $attempted = true;
     $email = trim($_POST['email']);
@@ -119,6 +178,7 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
     <link rel="icon" href="<?= htmlspecialchars($favicon, ENT_QUOTES, 'UTF-8') ?>" type="image/png">
     <link rel="stylesheet" href="../../CSS/Users/login.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         .email-status-hint {
             font-size: 0.82rem;
@@ -180,6 +240,21 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
                 
                 <input type="submit" value="Log in">
             </form>
+
+            <div style="display: flex; align-items: center; text-align: center; margin: 15px 0; color: #94a3b8; font-size: 13px;">
+                <hr style="flex: 1; border: none; border-top: 1px solid #e2e8f0;">
+                <span style="padding: 0 10px;">or continue with</span>
+                <hr style="flex: 1; border: none; border-top: 1px solid #e2e8f0;">
+            </div>
+
+            <div style="display: flex; justify-content: center; width: 100%; margin-bottom: 15px;">
+                <div id="g_id_onload" data-client_id="122555629596-74ds0ksi4bqi3d3h74iequf5892fpla9.apps.googleusercontent.com" data-callback="handleGoogleSignIn" data-auto_prompt="false"></div>
+                <div class="g_id_signin" data-type="standard" data-shape="rectangular" data-theme="outline" data-text="continue_with" data-size="large" data-logo_alignment="left"></div>
+            </div>
+
+            <form id="googleLoginForm" action="login.php" method="POST" style="display: none;">
+                <input type="hidden" name="google_credential" id="google_credential">
+            </form>
             
             <label class="register-link-label" for="login">Don't have an account? <a href="register.php">Register</a></label>
         </div>
@@ -226,6 +301,12 @@ function handleFailedLogin($max_attempts, $lockout_time, &$error) {
             };
             lambdaHandler("Login attempt detected!");
         });
+
+        function handleGoogleSignIn(response) {
+            document.getElementById('google_credential').value = response.credential;
+            showLoading("Verifying Google account...");
+            document.getElementById('googleLoginForm').submit();
+        }
 
         const loginForm = document.getElementById('login-form');
         const loadingOverlay = document.getElementById('loading-overlay');

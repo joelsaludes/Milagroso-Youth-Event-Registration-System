@@ -365,7 +365,7 @@ $dateObj = strtotime($event['event_date']);
                             <h3 class="group-title" style="margin-top: 1.5rem;">Terms and Conditions</h3>
                             <div class="terms-checkbox-group">
                                 <input type="checkbox" id="terms_agreed" name="terms_agreed" value="1" required>
-                                <label for="terms_agreed">I have read and agree to the event terms and conditions. <a href="terms.php" target="_blank">View Terms</a></label>
+                                <label for="terms_agreed">I have read and agree to the event terms and conditions. <a href="terms.php" target="_self">View Terms</a></label>
                             </div>
 
                             <button type="submit" class="btn-submit-application">
