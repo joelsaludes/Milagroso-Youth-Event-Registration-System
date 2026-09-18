@@ -22,6 +22,7 @@ body {
     color: var(--text-dark);
     min-height: 100vh;
     display: flex;
+    overflow-x: hidden;
 }
 
 .admin-sidebar {
@@ -161,11 +162,16 @@ body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    width: calc(100% - var(--sidebar-width));
+    max-width: 100%;
+    box-sizing: border-box;
     transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow-x: hidden;
 }
 
 .admin-sidebar.collapsed ~ .admin-main-wrapper {
     margin-left: 80px;
+    width: calc(100% - 80px);
 }
 
 .admin-topbar {
@@ -178,6 +184,9 @@ body {
     position: sticky;
     top: 0;
     z-index: 900;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .topbar-page-title {
@@ -190,6 +199,8 @@ body {
     display: flex;
     align-items: center;
     gap: 1.5rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
 }
 
 .admin-profile-badge {
@@ -253,6 +264,7 @@ body {
     transition: background 0.2s;
     border: none;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .btn-logout:hover {
@@ -262,22 +274,10 @@ body {
 .admin-content-area {
     padding: 2rem;
     flex: 1;
+    width: 100%;
+    box-sizing: border-box;
 }
 
-@media (max-width: 992px) {
-    .admin-sidebar {
-        transform: translateX(-100%);
-    }
-    .admin-sidebar.mobile-show {
-        transform: translateX(0);
-        width: 260px !important;
-    }
-    .admin-main-wrapper,
-    .admin-sidebar.collapsed ~ .admin-main-wrapper {
-        margin-left: 0;
-    }
-}
-/* Mobile Admin Sidebar Toggle Styles */
 .mobile-admin-toggle {
     display: none;
     background: #f1f5f9;
@@ -317,5 +317,6 @@ body {
     .admin-main-wrapper,
     .admin-sidebar.collapsed ~ .admin-main-wrapper {
         margin-left: 0 !important;
+        width: 100% !important;
     }
 }

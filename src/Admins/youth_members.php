@@ -331,6 +331,18 @@ $stmt->close();
     cursor: pointer;
     accent-color: #f25c43;
 }
+.youth-avatar-fallback {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #e2e8f0;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
 </style>
 
 <div class="youth-page-container">
@@ -426,10 +438,14 @@ $stmt->close();
                                     </td>
                                     <td>
                                         <div class="youth-info-cell">
-                                            <?php 
-                                                $profPic = !empty($youth['profile_picture']) ? '../../' . ltrim($youth['profile_picture'], '/') : '../../public/default-avatar.png';
-                                            ?>
-                                            <img src="<?= htmlspecialchars($profPic) ?>" alt="Avatar" class="youth-avatar" onerror="this.src='../../public/default-avatar.png'">
+                                            <?php if (!empty($youth['profile_picture'])): ?>
+                                                <?php $profPic = '../../' . ltrim($youth['profile_picture'], '/'); ?>
+                                                <img src="<?= htmlspecialchars($profPic) ?>" alt="Avatar" class="youth-avatar" onerror="this.onerror=null; this.replaceWith(createAvatarFallback('<?= htmlspecialchars($youth['first_name'], ENT_QUOTES) ?>'))">
+                                            <?php else: ?>
+                                                <div class="youth-avatar-fallback">
+                                                    <i class="fa-solid fa-user"></i>
+                                                </div>
+                                            <?php endif; ?>
                                             <div>
                                                 <a href="javascript:void(0);" onclick="openProfileModal(<?= htmlspecialchars(json_encode($youth), ENT_QUOTES, 'UTF-8') ?>)" class="youth-name-link">
                                                     <strong><?= htmlspecialchars($youth['first_name'] . ' ' . $youth['last_name']) ?></strong>
@@ -539,6 +555,13 @@ document.getElementById('searchInput').addEventListener('input', function() {
     }, 400);
 });
 
+function createAvatarFallback(name) {
+    const div = document.createElement('div');
+    div.className = 'youth-avatar-fallback';
+    div.innerHTML = '<i class="fa-solid fa-user"></i>';
+    return div;
+}
+
 function toggleSelectAll(master) {
     const checkboxes = document.querySelectorAll('.user-checkbox');
     checkboxes.forEach(cb => cb.checked = master.checked);
@@ -605,12 +628,16 @@ function calculateAge(birthday) {
 }
 
 function openProfileModal(data) {
-    const pic = data.profile_picture ? '../../' + data.profile_picture.replace(/^\/+/, '') : '../../public/default-avatar.png';
+    const pic = data.profile_picture ? '../../' + data.profile_picture.replace(/^\/+/, '') : '';
     const calculatedAge = calculateAge(data.birthday);
+    const avatarHtml = pic 
+        ? `<img src="${pic}" alt="Profile" class="modal-profile-img" onerror="this.replaceWith(createLargeAvatarFallback())">`
+        : `<div class="modal-profile-fallback"><i class="fa-solid fa-user"></i></div>`;
+
     const html = `
         <div class="profile-modal-grid">
             <div class="profile-sidebar">
-                <img src="${pic}" alt="Profile" class="modal-profile-img" onerror="this.src='../../public/default-avatar.png'">
+                ${avatarHtml}
                 <h4>${data.first_name} ${data.last_name}</h4>
                 <span class="badge-classification">${data.youth_classification}</span>
             </div>
@@ -630,6 +657,13 @@ function openProfileModal(data) {
     `;
     document.getElementById('modalBodyContent').innerHTML = html;
     document.getElementById('youthModal').style.display = 'flex';
+}
+
+function createLargeAvatarFallback() {
+    const div = document.createElement('div');
+    div.className = 'modal-profile-fallback';
+    div.innerHTML = '<i class="fa-solid fa-user"></i>';
+    return div;
 }
 
 function closeProfileModal() {
@@ -652,6 +686,21 @@ function confirmDelete(userId) {
     });
 }
 </script>
+
+<style>
+.modal-profile-fallback {
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.2rem;
+    margin: 0 auto 1rem auto;
+}
+</style>
 
         </main>
     </div>

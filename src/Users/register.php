@@ -1,6 +1,5 @@
 <?php
 session_start();
-
 require_once '../../Database/db_connection.php';
 require_once '../system_settings.php';
 
@@ -286,6 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <script>
 const newPasswordInput = document.getElementById('password');
 const confirmPasswordInput = document.getElementById('confirm_password');
+const emailInput = document.getElementById('email');
 const submitRegisterBtn = document.getElementById('submitRegisterBtn');
 const showPasswordCheckbox = document.getElementById('show_password');
 
@@ -297,40 +297,70 @@ if (showPasswordCheckbox && newPasswordInput && confirmPasswordInput) {
     });
 }
 
-if (newPasswordInput && confirmPasswordInput && submitRegisterBtn) {
+function validatePass() {
+    const val = newPasswordInput.value;
+    const confirmVal = confirmPasswordInput.value;
+    const hasUpper = /[A-Z]/.test(val);
+    const hasLower = /[a-z]/.test(val);
+    const hasNumber = /[0-9]/.test(val);
+    const hasLength = val.length >= 8;
+
     const reqCapital = document.getElementById('req-capital');
     const reqSmall = document.getElementById('req-small');
     const reqNumber = document.getElementById('req-number');
     const reqLength = document.getElementById('req-length');
 
-    function validatePass() {
-        const val = newPasswordInput.value;
-        const confirmVal = confirmPasswordInput.value;
-        const hasUpper = /[A-Z]/.test(val);
-        const hasLower = /[a-z]/.test(val);
-        const hasNumber = /[0-9]/.test(val);
-        const hasLength = val.length >= 8;
+    if(reqCapital) reqCapital.classList.toggle('met', hasUpper);
+    if(reqSmall) reqSmall.classList.toggle('met', hasLower);
+    if(reqNumber) reqNumber.classList.toggle('met', hasNumber);
+    if(reqLength) reqLength.classList.toggle('met', hasLength);
 
-        reqCapital.classList.toggle('met', hasUpper);
-        reqSmall.classList.toggle('met', hasLower);
-        reqNumber.classList.toggle('met', hasNumber);
-        reqLength.classList.toggle('met', hasLength);
+    const allValid = hasUpper && hasLower && hasNumber && hasLength && val === confirmVal && val !== '';
 
-        const allValid = hasUpper && hasLower && hasNumber && hasLength && val === confirmVal && val !== '';
-
-        if (allValid) {
-            submitRegisterBtn.removeAttribute('disabled');
-            submitRegisterBtn.style.opacity = '1';
-            submitRegisterBtn.style.cursor = 'pointer';
-        } else {
-            submitRegisterBtn.setAttribute('disabled', 'true');
-            submitRegisterBtn.style.opacity = '0.5';
-            submitRegisterBtn.style.cursor = 'not-allowed';
-        }
+    function handlePasswordValidationResponse(isValid) {
+        console.log(`Handler 1 (Password Context): Password constraints evaluated. Status -> Valid: ${isValid}`);
     }
 
+    handlePasswordValidationResponse(allValid);
+
+    if (allValid) {
+        submitRegisterBtn.removeAttribute('disabled');
+        submitRegisterBtn.style.opacity = '1';
+        submitRegisterBtn.style.cursor = 'pointer';
+    } else {
+        submitRegisterBtn.setAttribute('disabled', 'true');
+        submitRegisterBtn.style.opacity = '0.5';
+        submitRegisterBtn.style.cursor = 'not-allowed';
+    }
+}
+
+function validateEmailInput() {
+    const emailVal = emailInput.value;
+    const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+
+    function handleEmailValidationResponse(isValid) {
+        console.log(`Handler 2 (Email Context): Input email format verified. Status -> Valid Format: ${isValid}`);
+    }
+
+    handleEmailValidationResponse(isValidEmail);
+    return isValidEmail;
+}
+
+function prepareUserProfileSlot(detail) {
+    function handleProfileSlotAllocationResponse(userClassification) {
+        console.log(`Handler 3 (Profile Allocation Context): Slot initialized for classification -> ${userClassification}`);
+    }
+
+    handleProfileSlotAllocationResponse(detail.classification);
+}
+
+if (newPasswordInput && confirmPasswordInput && submitRegisterBtn) {
     newPasswordInput.addEventListener('input', validatePass);
     confirmPasswordInput.addEventListener('input', validatePass);
+}
+
+if (emailInput) {
+    emailInput.addEventListener('input', validateEmailInput);
 }
 
 const contactNumberInput = document.getElementById('contact_number');
@@ -343,31 +373,11 @@ if (contactNumberInput) {
     });
 }
 
-
-
-document.addEventListener('youthRegistered', function(e) {
-    console.log(`Handler 1: Database record prepared for email: ${e.detail.email}`);
-});
-document.addEventListener('youthRegistered', function(e) {
-    console.log(`Handler 2: Profile slot assigned to member: ${e.detail.name} (Role: ${e.detail.classification})`);
-});
-document.addEventListener('youthRegistered', function(e) {
-    console.log(`Handler 3: Community event access bundle successfully unlocked.`);
-});
-
-document.addEventListener('youthRegistered', (e) => {
-    const lambdaHandler = (msg) => {
-        console.log(`Lambda : ${msg} [Timestamp: ${e.detail.timestamp}]`);
-    };
-    lambdaHandler("Native CustomEvent triggered successfully!");
-});
-
 const regFormElement = document.querySelector('form');
 if (regFormElement) {
     regFormElement.addEventListener('submit', function(event) {
-       
         const inputName = document.getElementById('first_name')?.value || 'Member';
-        const inputEmail = document.getElementById('email')?.value || 'user@example.com';
+        const inputEmail = emailInput?.value || 'user@example.com';
         const inputClassification = document.getElementById('youth_classification')?.value || 'General';
 
         const eventData = {
@@ -377,10 +387,16 @@ if (regFormElement) {
             timestamp: new Date().toLocaleTimeString()
         };
 
-        console.log("Event: Barangay youth registration form successfully submitted");
+        console.log("Event Triggered: Barangay youth registration form successfully submitted.");
 
-        const customEvent = new CustomEvent('youthRegistered', { detail: eventData });
-        document.dispatchEvent(customEvent);
+        validatePass();
+        validateEmailInput();
+        prepareUserProfileSlot(eventData);
+
+        const executeLambdaProcessor = (msg) => {
+            console.log(`Lambda Handler: ${msg} [Timestamp: ${eventData.timestamp}]`);
+        };
+        executeLambdaProcessor("Custom event data payload verified and dispatched successfully via arrow function.");
     });
 }
 

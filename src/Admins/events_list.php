@@ -126,11 +126,34 @@ $eventsResult = $stmt->get_result();
 ?>
 
 <link rel="stylesheet" href="../../CSS/Admins/events.css">
+<style>
+/* Strict responsive safety rules to prevent right-side overflows and cutouts */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden !important;
+}
+
+.events-page-container, 
+.toolbar-card, 
+.events-content-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+
+.table-responsive {
+    width: 100% !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+</style>
 
 <div class="events-page-container">
     <div class="page-header-actions">
         <div>
-            <h2>Manage <?= setting_html('system_short_name') ?> Events</h2>
+            <h2>Manage Events</h2>
             <p>Create, publish, and track community events, schedules, and team assignments.</p>
         </div>
         <a href="create_event.php" class="btn-primary-action">
@@ -282,8 +305,3 @@ $eventsResult = $stmt->get_result();
         });
     });
 </script>
-
-        </main>
-    </div>
-</body>
-</html>

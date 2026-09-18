@@ -52,96 +52,119 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($title) || empty($eventDate) || empty($startTime) || empty($location) || $maxParticipants <= 0) {
         $error = "Please fill in all required fields properly.";
     } else {
-        $stmt = $conn->prepare("INSERT INTO events (category_id, event_title, short_description, event_description, event_image, event_date, start_time, end_time, location, organizer_name, contact_person, minimum_age, maximum_age, dress_code, what_to_bring, registration_start, registration_deadline, maximum_participants, participation_type, registration_method, registration_status, event_status, is_published, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Upcoming', ?, NOW(), ?)");
-        
-        $stmt->bind_param("issssssssssiissssisssii", $categoryId, $title, $shortDesc, $description, $imagePath, $eventDate, $startTime, $endTime, $location, $organizerName, $contactPerson, $minAge, $maxAge, $dressCode, $whatToBring, $regStart, $regDeadline, $maxParticipants, $participationType, $regMethod, $registrationStatus, $isPublished, $adminId);
+        // Prevent duplicate events on the exact same date and start time
+        $check_sql = "SELECT event_id FROM events WHERE event_date = ? AND start_time = ?";
+        $check_stmt = $conn->prepare($check_sql);
+        $check_stmt->bind_param("ss", $eventDate, $startTime);
+        $check_stmt->execute();
+        $check_result = $check_stmt->get_result();
 
-        if ($stmt->execute()) {
-            $newEventId = $stmt->insert_id;
-            $stmt->close();
-
-            $settingsQ = $conn->query("SELECT email_notifications_enabled, notify_new_event FROM system_settings WHERE setting_id = 1");
-            $sysSet = $settingsQ ? $settingsQ->fetch_assoc() : null;
-
-            if ($sysSet && $sysSet['email_notifications_enabled'] == 1 && $sysSet['notify_new_event'] == 1 && $isPublished == 1) {
-                $usersQ = $conn->query("SELECT user_id, email, first_name, last_name FROM users WHERE account_status = 'Active'");
-                if ($usersQ && $usersQ->num_rows > 0) {
-                    $mail = new PHPMailer(true);
-                    try {
-                        $mail->isSMTP();
-                        $mail->Host       = 'smtp.gmail.com';
-                        $mail->SMTPAuth   = true;
-                        $mail->Username   = 'milagrosoeventregistration@gmail.com';
-                        $mail->Password   = 'xmcxzymummieddsj';
-                        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-                        $mail->Port       = 587;
-                        $mail->SMTPOptions = array('ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true));
-                        $mail->setFrom('milagrosoeventregistration@gmail.com', 'Milagroso Youth Event Registration System');
-                        $mail->isHTML(true);
-
-                        while ($u = $usersQ->fetch_assoc()) {
-                            $recipientEmail = $u['email'];
-                            $subject = "Official Invitation: New Community Event - " . $title;
-                            $plainMessage = "Dear " . $u['first_name'] . " " . $u['last_name'] . ",\n\nYou are cordially invited to participate in our newly launched community event: '" . $title . "'.\n\nDate: " . date('F j, Y', strtotime($eventDate)) . "\nVenue: " . $location . "\n\nLog in to your member portal to submit your application.\n\nSincerely,\nMilagroso Youth Council";
-
-                            $mail->clearAddresses();
-                            $mail->addAddress($recipientEmail, $u['first_name']);
-                            $mail->Subject = $subject;
-                            $mail->Body = '
-                            <!DOCTYPE html>
-                            <html>
-                            <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: Arial, sans-serif;">
-                                <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                                    <div style="background-color: #0f172a; padding: 24px; text-align: center;">
-                                        <h2 style="color: #ffffff; margin: 0; font-size: 20px;">Barangay Milagroso Youth Council</h2>
-                                    </div>
-                                    <div style="padding: 32px; color: #334155; line-height: 1.8;">
-                                        <p style="font-size: 16px; margin-top: 0;">Dear <strong>' . htmlspecialchars($u['first_name'] . ' ' . $u['last_name']) . '</strong>,</p>
-                                        <p>We are pleased to formally announce and invite you to participate in our newly scheduled community activity: <strong>' . htmlspecialchars($title) . '</strong>.</p>
-                                        <div style="background-color: #f1f5f9; padding: 16px; border-radius: 8px; border-left: 4px solid #f25c43; margin: 20px 0;">
-                                            <p style="margin: 4px 0;"><strong>Event Date:</strong> ' . date('F j, Y', strtotime($eventDate)) . '</p>
-                                            <p style="margin: 4px 0;"><strong>Venue / Location:</strong> ' . htmlspecialchars($location) . '</p>
-                                            <p style="margin: 4px 0;"><strong>Registration Deadline:</strong> ' . date('F j, Y g:i A', strtotime($regDeadline)) . '</p>
-                                        </div>
-                                        <p>You may now log in to your youth portal account to review complete information and secure your registration slot.</p>
-                                        <p style="margin-top: 32px; font-size: 14px; color: #64748b;">Respectfully yours,</p>
-                                        <p style="font-size: 15px; font-weight: bold; color: #0f172a; margin: 0;">Milagroso Youth Council Administration</p>
-                                    </div>
-                                </div>
-                            </body>
-                            </html>';
-                            $mail->send();
-
-                            $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'New Event', ?, ?, 'Sent')");
-                            $logStmt->bind_param("iisss", $u['user_id'], $newEventId, $recipientEmail, $subject, $plainMessage);
-                            $logStmt->execute();
-                            $logStmt->close();
-                        }
-                    } catch (Exception $e) {}
-                }
-            }
-
-            echo "<script>
-                document.addEventListener('DOMContentLoaded', function() {
-                    Swal.fire({
-                        title: 'Success!',
-                        text: 'Event created and official announcements sent to all members.',
-                        icon: 'success',
-                        confirmButtonColor: '#f25c43'
-                    }).then(() => {
-                        window.location.href = 'events_list.php';
-                    });
-                });
-            </script>";
+        if ($check_result->num_rows > 0) {
+            $error = "An event is already scheduled on this exact date and start time. Duplicate time slots are not allowed.";
+            $check_stmt->close();
         } else {
-            $error = "Database error: " . $conn->error;
-            $stmt->close();
+            $check_stmt->close();
+
+            $stmt = $conn->prepare("INSERT INTO events (category_id, event_title, short_description, event_description, event_image, event_date, start_time, end_time, location, organizer_name, contact_person, minimum_age, maximum_age, dress_code, what_to_bring, registration_start, registration_deadline, maximum_participants, participation_type, registration_method, registration_status, event_status, is_published, published_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Upcoming', ?, NOW(), ?)");
+            
+            $stmt->bind_param("issssssssssiissssisssii", $categoryId, $title, $shortDesc, $description, $imagePath, $eventDate, $startTime, $endTime, $location, $organizerName, $contactPerson, $minAge, $maxAge, $dressCode, $whatToBring, $regStart, $regDeadline, $maxParticipants, $participationType, $regMethod, $registrationStatus, $isPublished, $adminId);
+
+            if ($stmt->execute()) {
+                $newEventId = $stmt->insert_id;
+                $stmt->close();
+
+                $settingsQ = $conn->query("SELECT email_notifications_enabled, notify_new_event FROM system_settings WHERE setting_id = 1");
+                $sysSet = $settingsQ ? $settingsQ->fetch_assoc() : null;
+
+                if ($sysSet && $sysSet['email_notifications_enabled'] == 1 && $sysSet['notify_new_event'] == 1 && $isPublished == 1) {
+                    $usersQ = $conn->query("SELECT user_id, email, first_name, last_name FROM users WHERE account_status = 'Active'");
+                    if ($usersQ && $usersQ->num_rows > 0) {
+                        $mail = new PHPMailer(true);
+                        try {
+                            $mail->isSMTP();
+                            $mail->Host       = 'smtp.gmail.com';
+                            $mail->SMTPAuth   = true;
+                            $mail->Username   = 'milagrosoeventregistration@gmail.com';
+                            $mail->Password   = 'xmcxzymummieddsj';
+                            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+                            $mail->Port       = 587;
+                            $mail->SMTPOptions = array('ssl' => array('verify_peer' => false, 'verify_peer_name' => false, 'allow_self_signed' => true));
+                            $mail->setFrom('milagrosoeventregistration@gmail.com', 'Milagroso Youth Event Registration System');
+                            $mail->isHTML(true);
+
+                            while ($u = $usersQ->fetch_assoc()) {
+                                $recipientEmail = $u['email'];
+                                $subject = "Official Invitation: New Community Event - " . $title;
+                                $plainMessage = "Dear " . $u['first_name'] . " " . $u['last_name'] . ",\n\nYou are cordially invited to participate in our newly launched community event: '" . $title . "'.\n\nDate: " . date('F j, Y', strtotime($eventDate)) . "\nVenue: " . $location . "\n\nLog in to your member portal to submit your application.\n\nSincerely,\nMilagroso Youth Council";
+
+                                $mail->clearAddresses();
+                                $mail->addAddress($recipientEmail, $u['first_name']);
+                                $mail->Subject = $subject;
+                                $mail->Body = '
+                                <!DOCTYPE html>
+                                <html>
+                                <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: Arial, sans-serif;">
+                                    <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
+                                        <div style="background-color: #0f172a; padding: 24px; text-align: center;">
+                                            <h2 style="color: #ffffff; margin: 0; font-size: 20px;">Barangay Milagroso Youth Council</h2>
+                                        </div>
+                                        <div style="padding: 32px; color: #334155; line-height: 1.8;">
+                                            <p style="font-size: 16px; margin-top: 0;">Dear <strong>' . htmlspecialchars($u['first_name'] . ' ' . $u['last_name']) . '</strong>,</p>
+                                            <p>We are pleased to formally announce and invite you to participate in our newly scheduled community activity: <strong>' . htmlspecialchars($title) . '</strong>.</p>
+                                            <div style="background-color: #f1f5f9; padding: 16px; border-radius: 8px; border-left: 4px solid #f25c43; margin: 20px 0;">
+                                                <p style="margin: 4px 0;"><strong>Event Date:</strong> ' . date('F j, Y', strtotime($eventDate)) . '</p>
+                                                <p style="margin: 4px 0;"><strong>Venue / Location:</strong> ' . htmlspecialchars($location) . '</p>
+                                                <p style="margin: 4px 0;"><strong>Registration Deadline:</strong> ' . date('F j, Y g:i A', strtotime($regDeadline)) . '</p>
+                                            </div>
+                                            <p>You may now log in to your youth portal account to review complete information and secure your registration slot.</p>
+                                            <p style="margin-top: 32px; font-size: 14px; color: #64748b;">Respectfully yours,</p>
+                                            <p style="font-size: 15px; font-weight: bold; color: #0f172a; margin: 0;">Milagroso Youth Council Administration</p>
+                                        </div>
+                                    </div>
+                                </body>
+                                </html>';
+                                $mail->send();
+
+                                $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'New Event', ?, ?, 'Sent')");
+                                $logStmt->bind_param("iisss", $u['user_id'], $newEventId, $recipientEmail, $subject, $plainMessage);
+                                $logStmt->execute();
+                                $logStmt->close();
+                            }
+                        } catch (Exception $e) {}
+                    }
+                }
+
+                echo "<script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        Swal.fire({
+                            title: 'Success!',
+                            text: 'Event created and official announcements sent to all members.',
+                            icon: 'success',
+                            confirmButtonColor: '#f25c43'
+                        }).then(() => {
+                            window.location.href = 'events_list.php';
+                        });
+                    });
+                </script>";
+            } else {
+                $error = "Database error: " . $conn->error;
+                $stmt->close();
+            }
         }
     }
 }
 ?>
 
 <link rel="stylesheet" href="../../CSS/Admins/events.css">
+<style>
+/* Defensive layout safety override to ensure full width without cutouts */
+.form-container-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 auto;
+}
+</style>
 
 <div class="form-container-card">
     <div class="form-header">
@@ -304,7 +327,3 @@ function updateFileName(input) {
     }
 }
 </script>
-        </main>
-    </div>
-</body>
-</html>

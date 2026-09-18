@@ -1,4 +1,4 @@
-    <?php
+<?php
     session_start();
     require_once '../../Database/db_connection.php';
     require_once '../system_settings.php';
@@ -13,6 +13,18 @@
     }
 
     $userId = (int) $_SESSION['user_id'];
+
+    $userCheckStmt = $conn->prepare("SELECT user_id FROM users WHERE user_id = ? AND account_status = 'Active' LIMIT 1");
+    $userCheckStmt->bind_param("i", $userId);
+    $userCheckStmt->execute();
+    $userCheckResult = $userCheckStmt->get_result();
+
+    if ($userCheckResult->num_rows === 0) {
+        $userCheckStmt->close();
+        header("Location: users_logout.php");
+        exit();
+    }
+    $userCheckStmt->close();
 
     if (isset($_GET['action']) && $_GET['action'] === 'logout') {
         session_unset();
