@@ -1,8 +1,4 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
 $pageTitle = "Manage Teams";
 require_once 'admin_header.php';
 
@@ -34,57 +30,134 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'create_team') {
         $teamName = trim($_POST['team_name'] ?? '');
-        if (!empty($teamName)) {
-            $tStmt = $conn->prepare("INSERT INTO teams (event_id, team_name, created_by) VALUES (?, ?, ?)");
-            $adminId = $_SESSION['admin_id'] ?? 1;
-            $tStmt->bind_param("isi", $eventId, $teamName, $adminId);
-            if ($tStmt->execute()) {
-                $success = "Team created successfully!";
+        if ($teamName !== '') {
+            $dupStmt = $conn->prepare("SELECT team_id FROM teams WHERE event_id = ? AND LOWER(TRIM(team_name)) = LOWER(?) LIMIT 1");
+            $dupStmt->bind_param("is", $eventId, $teamName);
+            $dupStmt->execute();
+            $isDuplicate = $dupStmt->get_result()->num_rows > 0;
+            $dupStmt->close();
+
+            if ($isDuplicate) {
+                $error = "A team named \"" . $teamName . "\" already exists for this event.";
             } else {
-                $error = "Failed to create team or team name already exists.";
+                try {
+                    $tStmt = $conn->prepare("INSERT INTO teams (event_id, team_name, created_by) VALUES (?, ?, ?)");
+                    $adminId = intval($_SESSION['admin_id'] ?? 1);
+                    $tStmt->bind_param("isi", $eventId, $teamName, $adminId);
+                    $tStmt->execute();
+                    $tStmt->close();
+                    $success = "Team created successfully!";
+                } catch (mysqli_sql_exception $e) {
+                    if (isset($tStmt) && $tStmt) {
+                        $tStmt->close();
+                    }
+                    if ((int)$e->getCode() === 1062) {
+                        $error = "A team named \"" . $teamName . "\" already exists for this event.";
+                    } else {
+                        $error = "Unable to create team right now. Please try again.";
+                    }
+                }
             }
-            $tStmt->close();
         } else {
             $error = "Please provide a valid team name.";
+        }
+    } elseif ($action === 'rename_team') {
+        $teamId = intval($_POST['team_id'] ?? 0);
+        $newTeamName = trim($_POST['new_team_name'] ?? '');
+        if ($teamId > 0 && $newTeamName !== '') {
+            $curStmt = $conn->prepare("SELECT team_name FROM teams WHERE team_id = ? AND event_id = ? LIMIT 1");
+            $curStmt->bind_param("ii", $teamId, $eventId);
+            $curStmt->execute();
+            $curRow = $curStmt->get_result()->fetch_assoc();
+            $curStmt->close();
+
+            if (!$curRow) {
+                $error = "Team not found.";
+            } elseif (trim($curRow['team_name']) === $newTeamName) {
+                $error = "No changes detected in team name.";
+            } else {
+                $dupStmt = $conn->prepare("SELECT team_id FROM teams WHERE event_id = ? AND LOWER(TRIM(team_name)) = LOWER(?) AND team_id != ? LIMIT 1");
+                $dupStmt->bind_param("isi", $eventId, $newTeamName, $teamId);
+                $dupStmt->execute();
+                $isDuplicate = $dupStmt->get_result()->num_rows > 0;
+                $dupStmt->close();
+
+                if ($isDuplicate) {
+                    $error = "A team named \"" . $newTeamName . "\" already exists for this event.";
+                } else {
+                    try {
+                        $uStmt = $conn->prepare("UPDATE teams SET team_name = ? WHERE team_id = ? AND event_id = ?");
+                        $uStmt->bind_param("sii", $newTeamName, $teamId, $eventId);
+                        $uStmt->execute();
+                        $uStmt->close();
+                        $success = "Team name updated successfully!";
+                    } catch (mysqli_sql_exception $e) {
+                        if (isset($uStmt) && $uStmt) {
+                            $uStmt->close();
+                        }
+                        if ((int)$e->getCode() === 1062) {
+                            $error = "A team named \"" . $newTeamName . "\" already exists for this event.";
+                        } else {
+                            $error = "Failed to update team name.";
+                        }
+                    }
+                }
+            }
+        } else {
+            $error = "Please enter a valid team name.";
         }
     } elseif ($action === 'assign_member') {
         $userId = intval($_POST['user_id'] ?? 0);
         $teamId = intval($_POST['team_id'] ?? 0);
-        $adminId = $_SESSION['admin_id'] ?? 1;
+        $adminId = intval($_SESSION['admin_id'] ?? 1);
 
         if ($userId > 0 && $teamId > 0) {
-            $aStmt = $conn->prepare("INSERT INTO team_members (event_id, team_id, user_id, assigned_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE team_id = VALUES(team_id), assigned_by = VALUES(assigned_by)");
-            $aStmt->bind_param("iiii", $eventId, $teamId, $userId, $adminId);
-            if ($aStmt->execute()) {
+            try {
+                $aStmt = $conn->prepare("INSERT INTO team_members (event_id, team_id, user_id, assigned_by) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE team_id = VALUES(team_id), assigned_by = VALUES(assigned_by)");
+                $aStmt->bind_param("iiii", $eventId, $teamId, $userId, $adminId);
+                $aStmt->execute();
+                $aStmt->close();
                 $success = "Member assigned to team successfully!";
-            } else {
-                $error = "Failed to assign member: " . $conn->error;
+            } catch (mysqli_sql_exception $e) {
+                if (isset($aStmt) && $aStmt) {
+                    $aStmt->close();
+                }
+                $error = "Failed to assign member to team.";
             }
-            $aStmt->close();
         }
     } elseif ($action === 'remove_member') {
         $userId = intval($_POST['user_id'] ?? 0);
         if ($userId > 0) {
-            $rStmt = $conn->prepare("DELETE FROM team_members WHERE event_id = ? AND user_id = ?");
-            $rStmt->bind_param("ii", $eventId, $userId);
-            if ($rStmt->execute()) {
+            try {
+                $rStmt = $conn->prepare("DELETE FROM team_members WHERE event_id = ? AND user_id = ?");
+                $rStmt->bind_param("ii", $eventId, $userId);
+                $rStmt->execute();
+                $rStmt->close();
                 $success = "Member removed from team.";
-            } else {
+            } catch (mysqli_sql_exception $e) {
+                if (isset($rStmt) && $rStmt) {
+                    $rStmt->close();
+                }
                 $error = "Failed to remove member.";
             }
-            $rStmt->close();
         }
     } elseif ($action === 'delete_team') {
         $teamId = intval($_POST['team_id'] ?? 0);
         if ($teamId > 0) {
-            $dStmt = $conn->prepare("DELETE FROM teams WHERE team_id = ? AND event_id = ?");
-            $dStmt->bind_param("ii", $teamId, $eventId);
-            if ($dStmt->execute()) {
+            try {
+                $delMemStmt = $conn->prepare("DELETE FROM team_members WHERE team_id = ? AND event_id = ?");
+                $delMemStmt->bind_param("ii", $teamId, $eventId);
+                $delMemStmt->execute();
+                $delMemStmt->close();
+
+                $dStmt = $conn->prepare("DELETE FROM teams WHERE team_id = ? AND event_id = ?");
+                $dStmt->bind_param("ii", $teamId, $eventId);
+                $dStmt->execute();
+                $dStmt->close();
                 $success = "Team deleted successfully.";
-            } else {
+            } catch (mysqli_sql_exception $e) {
                 $error = "Failed to delete team.";
             }
-            $dStmt->close();
         }
     } elseif ($action === 'send_team_emails') {
         $teamsQ = $conn->prepare("SELECT * FROM teams WHERE event_id = ?");
@@ -145,29 +218,114 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $membersHtml = '';
                     foreach ($teamMembers as $tm) {
-                        $isYou = ($tm['user_id'] == $recipient['user_id']) ? ' <span style="color: #0284c7; font-weight: bold;">(You)</span>' : '';
-                        $membersHtml .= '<li style="padding: 8px 0; border-bottom: 1px solid #f1f5f9;"><strong>' . htmlspecialchars($tm['first_name'] . ' ' . $tm['last_name']) . '</strong>' . $isYou . '<br><span style="font-size: 12px; color: #64748b;">Address: ' . htmlspecialchars($tm['purok']) . ' | Contact: ' . htmlspecialchars($tm['contact_number']) . '</span></li>';
+                        $isYou = ($tm['user_id'] == $recipient['user_id']) ? ' <span style="display: inline-block; background-color: #ea580c; color: #ffffff; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle;">YOU</span>' : '';
+                        $membersHtml .= '
+                        <tr>
+                            <td class="ev-mail-text ev-mail-row" style="padding: 11px 0; border-bottom: 1px solid #fed7aa; color: #0f172a; font-size: 13.5px;">
+                                <strong class="ev-mail-text" style="color: #0f172a; font-size: 14px;">' . htmlspecialchars($tm['first_name'] . ' ' . $tm['last_name'], ENT_QUOTES, 'UTF-8') . '</strong>' . $isYou . '
+                                <div class="ev-mail-sub" style="margin-top: 3px; font-size: 12px; font-weight: 600; color: #7c2d12;">
+                                    Purok / Address: ' . htmlspecialchars((string)$tm['purok'], ENT_QUOTES, 'UTF-8') . ' &bull; Contact: ' . htmlspecialchars((string)$tm['contact_number'], ENT_QUOTES, 'UTF-8') . '
+                                </div>
+                            </td>
+                        </tr>';
                     }
+
+                    $safeEventTitle = htmlspecialchars((string)$event['event_title'], ENT_QUOTES, 'UTF-8');
+                    $safeTeamName = htmlspecialchars((string)$teamName, ENT_QUOTES, 'UTF-8');
+                    $safeFirstName = htmlspecialchars((string)$recipient['first_name'], ENT_QUOTES, 'UTF-8');
+                    $safeSubject = htmlspecialchars($subject, ENT_QUOTES, 'UTF-8');
+                    $memberCount = count($teamMembers);
 
                     $mail->Body = '
                     <!DOCTYPE html>
-                    <html>
-                    <body style="margin: 0; padding: 0; background-color: #f4f7f6; font-family: sans-serif;">
-                        <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-                            <div style="background-color: #0f172a; padding: 25px; text-align: center;">
-                                <h2 style="color: #ffffff; margin: 0; font-size: 20px;">Official Team Assignment</h2>
-                                <p style="color: #94a3b8; margin: 5px 0 0 0; font-size: 13px;">' . htmlspecialchars($event['event_title']) . '</p>
+                    <html lang="en">
+                    <head>
+                        <meta charset="UTF-8">
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                        <meta name="color-scheme" content="light dark">
+                        <meta name="supported-color-schemes" content="light dark">
+                        <title>' . $safeSubject . '</title>
+                        <style>
+                            :root {
+                                color-scheme: light dark;
+                                supported-color-schemes: light dark;
+                            }
+                            @media (prefers-color-scheme: dark) {
+                                .ev-mail-outer {
+                                    background-color: #111317 !important;
+                                    color: #ffffff !important;
+                                }
+                                .ev-mail-card {
+                                    background-color: #181a1f !important;
+                                    border-color: #2f3542 !important;
+                                }
+                                .ev-mail-body {
+                                    background-color: #181a1f !important;
+                                    color: #ffffff !important;
+                                }
+                                .ev-mail-text {
+                                    color: #ffffff !important;
+                                }
+                                .ev-mail-sub {
+                                    color: #fed7aa !important;
+                                }
+                                .ev-mail-summary {
+                                    background-color: #26160d !important;
+                                    border-color: #ea580c !important;
+                                }
+                                .ev-mail-row {
+                                    border-bottom-color: rgba(251, 146, 60, 0.28) !important;
+                                }
+                                .ev-mail-footer {
+                                    background-color: #121418 !important;
+                                    border-top-color: #2f3542 !important;
+                                    color: #ffffff !important;
+                                }
+                            }
+                        </style>
+                    </head>
+                    <body class="ev-mail-outer" style="margin: 0; padding: 24px 14px; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+                        <div class="ev-mail-card" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);">
+                            <div style="background: linear-gradient(135deg, #c2410c 0%, #ea580c 52%, #f97316 100%); padding: 26px 28px;">
+                                <div style="display: inline-block; background-color: #ffedd5; color: #7c2d12; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px; border: 1px solid #fdba74;">
+                                    OFFICIAL TEAM ASSIGNMENT
+                                </div>
+                                <h2 style="margin: 0; font-size: 23px; line-height: 1.25; font-weight: 800; color: #ffffff;">
+                                    ' . $safeTeamName . '
+                                </h2>
+                                <p style="margin: 8px 0 0 0; font-size: 14px; line-height: 1.45; font-weight: 600; color: #ffffff;">
+                                    ' . $safeEventTitle . '
+                                </p>
                             </div>
-                            <div style="padding: 30px; color: #334155; line-height: 1.6;">
-                                <p>Hello <strong>' . htmlspecialchars($recipient['first_name']) . '</strong>,</p>
-                                <p>Teams have been finalized for <strong>' . htmlspecialchars($event['event_title']) . '</strong>. You have been assigned to team: <strong style="color: #f25c43; font-size: 16px;">' . htmlspecialchars($teamName) . '</strong>.</p>
-                                
-                                <p style="margin-top: 20px; font-weight: bold; color: #1e293b;">Your Team Members:</p>
-                                <ul style="list-style-type: none; padding: 0; margin: 0;">
-                                    ' . $membersHtml . '
-                                </ul>
 
-                                <p style="margin-top: 30px; font-size: 14px; color: #64748b;">Please coordinate with your teammates for the upcoming event.<br><br>Best regards,<br><strong>Milagroso Youth Event Registration Team</strong></p>
+                            <div class="ev-mail-body" style="padding: 28px; background-color: #ffffff; color: #0f172a; line-height: 1.65;">
+                                <p class="ev-mail-text" style="margin: 0 0 14px 0; font-size: 15px; color: #0f172a;">
+                                    Hello <strong class="ev-mail-text" style="color: #0f172a;">' . $safeFirstName . '</strong>,
+                                </p>
+                                <p class="ev-mail-text" style="margin: 0 0 20px 0; font-size: 14.5px; color: #0f172a;">
+                                    Congratulations and thank you for taking part in <strong class="ev-mail-text" style="color: #0f172a;">' . $safeEventTitle . '</strong>. Your official team roster has been finalized, and you are assigned to <strong style="color: #ea580c;">' . $safeTeamName . '</strong> with <strong class="ev-mail-text" style="color: #0f172a;">' . $memberCount . ' member(s)</strong>.
+                                </p>
+
+                                <div class="ev-mail-summary" style="background-color: #fff7ed; border: 1.5px solid #fb923c; border-radius: 14px; padding: 18px 20px; margin-bottom: 22px;">
+                                    <div style="display: inline-block; background-color: #ea580c; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 4px 10px; border-radius: 6px; margin-bottom: 10px;">
+                                        YOUR TEAM ROSTER &bull; ' . $safeTeamName . '
+                                    </div>
+                                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
+                                        ' . $membersHtml . '
+                                    </table>
+                                </div>
+
+                                <p class="ev-mail-text" style="margin: 0 0 18px 0; font-size: 14px; color: #0f172a;">
+                                    Please connect with your teammates early to plan ahead, share updates, and prepare together for the upcoming event.
+                                </p>
+
+                                <p class="ev-mail-text" style="margin: 0; font-size: 14px; color: #0f172a;">
+                                    Warm regards,<br><strong class="ev-mail-text" style="color: #0f172a;">Milagroso Youth Event Registration Team</strong>
+                                </p>
+                            </div>
+
+                            <div class="ev-mail-footer" style="padding: 14px 28px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #0f172a; text-align: center;">
+                                Milagroso Youth Event Registration System &bull; Sogod, Southern Leyte
                             </div>
                         </div>
                     </body>
@@ -209,7 +367,6 @@ while ($m = $memResult->fetch_assoc()) {
 }
 $memQuery->close();
 
-// FIXED: Replaced view query with direct table JOIN to bypass database view restrictions online
 $unassignedQuery = $conn->prepare("
     SELECT ea.event_id, ea.application_id, u.user_id, u.first_name, u.last_name, u.gender, u.purok, u.contact_number, u.email, u.profile_picture 
     FROM event_applications ea 
@@ -359,6 +516,7 @@ $unassignedQuery->close();
     background: #f8fafc;
     color: #0f172a;
     transition: border-color 0.2s;
+    box-sizing: border-box;
 }
 .team-form-group input:focus {
     border-color: #f25c43;
@@ -375,14 +533,21 @@ $unassignedQuery->close();
     font-weight: 700;
     font-size: 0.9rem;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: opacity 0.2s ease, filter 0.2s ease, background 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
 }
-.btn-create-team:hover {
+.btn-create-team:hover:not(:disabled) {
     background: #d94830;
+}
+.btn-create-team:disabled,
+.btn-create-team.is-inactive {
+    opacity: 0.45;
+    filter: blur(0.6px);
+    cursor: not-allowed;
+    pointer-events: none;
 }
 .unassigned-list {
     display: flex;
@@ -479,13 +644,48 @@ $unassignedQuery->close();
     color: #ffffff;
     padding: 1.25rem 1.5rem;
     display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.team-header-top {
+    display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
+}
+.team-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
 .team-card-header h4 {
     margin: 0;
     font-size: 1.1rem;
     font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.btn-edit-pencil {
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+.btn-edit-pencil:hover,
+.btn-edit-pencil.is-active {
+    background: #f25c43;
+    color: #ffffff;
 }
 .team-members-count {
     background: rgba(255, 255, 255, 0.15);
@@ -493,6 +693,49 @@ $unassignedQuery->close();
     border-radius: 20px;
     font-size: 0.75rem;
     font-weight: 600;
+    flex-shrink: 0;
+}
+.rename-team-form {
+    display: none;
+    gap: 8px;
+    align-items: center;
+}
+.rename-team-form.is-open {
+    display: flex;
+}
+.rename-team-input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 8px;
+    font-size: 0.82rem;
+    color: #0f172a;
+    background: #ffffff;
+    outline: none;
+    box-sizing: border-box;
+}
+.btn-rename-team {
+    background: #f25c43;
+    color: #ffffff;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s ease, filter 0.2s ease, background 0.2s ease;
+    white-space: nowrap;
+}
+.btn-rename-team:hover:not(:disabled) {
+    background: #d94830;
+}
+.btn-rename-team:disabled,
+.btn-rename-team.is-inactive {
+    opacity: 0.45;
+    filter: blur(0.6px);
+    cursor: not-allowed;
+    pointer-events: none;
 }
 .team-card-body {
     padding: 1.25rem;
@@ -582,7 +825,7 @@ $unassignedQuery->close();
             document.addEventListener('DOMContentLoaded', function() {
                 Swal.fire({
                     title: 'Action Failed',
-                    text: '<?= htmlspecialchars($error, ENT_QUOTES) ?>',
+                    text: <?= json_encode($error) ?>,
                     icon: 'error',
                     confirmButtonColor: '#f25c43'
                 });
@@ -595,7 +838,7 @@ $unassignedQuery->close();
             document.addEventListener('DOMContentLoaded', function() {
                 Swal.fire({
                     title: 'Success!',
-                    text: '<?= htmlspecialchars($success, ENT_QUOTES) ?>',
+                    text: <?= json_encode($success) ?>,
                     icon: 'success',
                     confirmButtonColor: '#f25c43',
                     timer: 2500,
@@ -609,13 +852,13 @@ $unassignedQuery->close();
         <div class="sidebar-column">
             <div class="panel-card">
                 <h3><i class="fa-solid fa-users-rectangle"></i> Create New Team</h3>
-                <form action="manage_teams.php?event_id=<?= $eventId ?>" method="POST">
+                <form action="manage_teams.php?event_id=<?= $eventId ?>" method="POST" id="createTeamForm">
                     <input type="hidden" name="action" value="create_team">
                     <div class="team-form-group">
                         <label for="team_name">Team Name *</label>
                         <input type="text" id="team_name" name="team_name" required placeholder="e.g. Red Dragons / Team Alpha">
                     </div>
-                    <button type="submit" class="btn-create-team"><i class="fa-solid fa-plus"></i> Add Team</button>
+                    <button type="submit" id="btnCreateTeam" class="btn-create-team is-inactive" disabled><i class="fa-solid fa-plus"></i> Add Team</button>
                 </form>
             </div>
 
@@ -673,8 +916,21 @@ $unassignedQuery->close();
                         <?php foreach ($teams as $tId => $team): ?>
                             <div class="team-card-box">
                                 <div class="team-card-header">
-                                    <h4><?= htmlspecialchars($team['team_name']) ?></h4>
-                                    <span class="team-members-count"><?= count($team['members']) ?> Member(s)</span>
+                                    <div class="team-header-top">
+                                        <div class="team-title-group">
+                                            <h4><?= htmlspecialchars($team['team_name']) ?></h4>
+                                            <button type="button" class="btn-edit-pencil" title="Edit team name" aria-label="Edit team name">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </button>
+                                        </div>
+                                        <span class="team-members-count"><?= count($team['members']) ?> Member(s)</span>
+                                    </div>
+                                    <form action="manage_teams.php?event_id=<?= $eventId ?>" method="POST" class="rename-team-form" data-original-name="<?= htmlspecialchars($team['team_name'], ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="action" value="rename_team">
+                                        <input type="hidden" name="team_id" value="<?= $tId ?>">
+                                        <input type="text" name="new_team_name" class="rename-team-input" value="<?= htmlspecialchars($team['team_name'], ENT_QUOTES, 'UTF-8') ?>" placeholder="New team name">
+                                        <button type="submit" class="btn-rename-team is-inactive" disabled>Save Name</button>
+                                    </form>
                                 </div>
                                 <div class="team-card-body">
                                     <?php if (!empty($team['members'])): ?>
@@ -722,6 +978,59 @@ $unassignedQuery->close();
 </div>
 
 <script>
+function setButtonActiveState(btn, isActive) {
+    if (!btn) return;
+    btn.disabled = !isActive;
+    btn.classList.toggle('is-inactive', !isActive);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const teamNameInput = document.getElementById('team_name');
+    const btnCreateTeam = document.getElementById('btnCreateTeam');
+
+    function syncCreateButton() {
+        const hasValue = teamNameInput && teamNameInput.value.trim().length > 0;
+        setButtonActiveState(btnCreateTeam, hasValue);
+    }
+
+    if (teamNameInput) {
+        teamNameInput.addEventListener('input', syncCreateButton);
+        syncCreateButton();
+    }
+
+    document.querySelectorAll('.team-card-header').forEach(function(header) {
+        const pencilBtn = header.querySelector('.btn-edit-pencil');
+        const form = header.querySelector('.rename-team-form');
+        if (!form) return;
+
+        const originalName = (form.getAttribute('data-original-name') || '').trim();
+        const input = form.querySelector('.rename-team-input');
+        const submitBtn = form.querySelector('.btn-rename-team');
+
+        function syncRenameButton() {
+            const currentVal = input ? input.value.trim() : '';
+            const isChangedAndValid = currentVal.length > 0 && currentVal !== originalName;
+            setButtonActiveState(submitBtn, isChangedAndValid);
+        }
+
+        if (pencilBtn && input) {
+            pencilBtn.addEventListener('click', function() {
+                const isOpen = form.classList.toggle('is-open');
+                pencilBtn.classList.toggle('is-active', isOpen);
+                if (isOpen) {
+                    input.focus();
+                    input.select();
+                }
+            });
+        }
+
+        if (input) {
+            input.addEventListener('input', syncRenameButton);
+            syncRenameButton();
+        }
+    });
+});
+
 function confirmSendEmails() {
     Swal.fire({
         title: 'Send Team Rosters?',

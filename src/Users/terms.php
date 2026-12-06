@@ -1,7 +1,12 @@
 <?php
 session_start();
+date_default_timezone_set('Asia/Manila');
+
 require_once '../../Database/db_connection.php';
 require_once '../system_settings.php';
+if (isset($_SESSION['user_id'])) {
+    require_once 'eval_middleware.php';
+}
 
 function setting_asset($path, $default = '') {
     if (empty($path)) {

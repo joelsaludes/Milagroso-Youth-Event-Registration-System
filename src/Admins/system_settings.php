@@ -51,7 +51,7 @@ $settings = mysqli_fetch_assoc($settingsQuery);
 <div class="settings-page-container">
     <div class="page-header-actions" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
         <div>
-            <h2>System Settings & Configuration</h2>
+            <h2>System Settings &amp; Configuration</h2>
             <p>Manage core platform branding, official details, footer contact links, and global display properties.</p>
         </div>
         <a href="admin_profile.php" class="btn-back-profile">
@@ -87,7 +87,7 @@ $settings = mysqli_fetch_assoc($settingsQuery);
             </div>
 
             <div class="youth-content-card">
-                <h3>Location & Jurisdiction</h3>
+                <h3>Location &amp; Jurisdiction</h3>
                 <div class="form-group">
                     <label>Barangay Name</label>
                     <input type="text" name="barangay_name" value="<?= htmlspecialchars($settings['barangay_name'] ?? '') ?>" required>
@@ -119,7 +119,7 @@ $settings = mysqli_fetch_assoc($settingsQuery);
             </div>
 
             <div class="youth-content-card">
-                <h3>Footer, Socials & Copyright</h3>
+                <h3>Footer, Socials &amp; Copyright</h3>
                 <div class="form-group">
                     <label>Footer Contact Email</label>
                     <input type="email" name="footer_email" value="<?= htmlspecialchars($settings['footer_email'] ?? '') ?>">
@@ -137,7 +137,7 @@ $settings = mysqli_fetch_assoc($settingsQuery);
                     <input type="text" name="footer_copyright" value="<?= htmlspecialchars($settings['footer_copyright'] ?? '') ?>" required>
                 </div>
                 <div style="margin-top: 20px;">
-                    <button type="submit" class="btn-save-settings">
+                    <button type="submit" class="btn-save-settings btn-save-smart" id="saveSettingsBtn" disabled>
                         <i class="fa-solid fa-floppy-disk"></i> Save Changes Globally
                     </button>
                 </div>
@@ -168,4 +168,62 @@ $settings = mysqli_fetch_assoc($settingsQuery);
     background: #1e293b;
     transform: translateY(-1px);
 }
+
+.btn-save-smart {
+    background: #cbd5e1;
+    color: #64748b;
+    cursor: not-allowed;
+    opacity: 0.9;
+    transition: background 0.2s ease, color 0.2s ease, opacity 0.2s ease, transform 0.12s ease;
+}
+.btn-save-smart.is-dirty {
+    background: #0f172a;
+    color: #ffffff;
+    cursor: pointer;
+    opacity: 1;
+}
+.btn-save-smart.is-dirty:hover {
+    background: #1e293b;
+    transform: translateY(-1px);
+}
 </style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('settingsForm');
+    const saveBtn = document.getElementById('saveSettingsBtn');
+    if (!form || !saveBtn) return;
+
+    const textInputs = Array.from(form.querySelectorAll('input:not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]), select, textarea'));
+    const fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
+
+    const initialValues = new Map();
+    textInputs.forEach((el) => {
+        initialValues.set(el, el.value);
+    });
+
+    function hasChanges() {
+        const anyTextChanged = textInputs.some((el) => el.value !== initialValues.get(el));
+        const anyFileSelected = fileInputs.some((el) => el.files && el.files.length > 0);
+        return anyTextChanged || anyFileSelected;
+    }
+
+    function syncSaveButtonState() {
+        const dirty = hasChanges();
+        saveBtn.disabled = !dirty;
+        saveBtn.classList.toggle('is-dirty', dirty);
+    }
+
+    form.addEventListener('input', syncSaveButtonState);
+    form.addEventListener('change', syncSaveButtonState);
+
+    form.addEventListener('submit', function (e) {
+        syncSaveButtonState();
+        if (saveBtn.disabled) {
+            e.preventDefault();
+        }
+    });
+
+    syncSaveButtonState();
+});
+</script>

@@ -1,0 +1,70 @@
+{
+    "db_status": "up",
+    "down_since": null,
+    "last_health_check": "2026-12-06 00:04:34",
+    "last_restore_at": "2026-12-05 23:18:01",
+    "incident_log": [
+        {
+            "time": "2026-11-28 21:15:49",
+            "event": "Backup deleted",
+            "file": "monthly_backup_2026-08.sql"
+        },
+        {
+            "time": "2026-11-28 21:15:51",
+            "event": "Backup deleted",
+            "file": "backup_2026-08-24_22-41-36.sql"
+        },
+        {
+            "time": "2026-11-28 21:15:57",
+            "event": "Full backup generated",
+            "file": "backup_2026-11-28_21-15-57.sql"
+        },
+        {
+            "time": "2026-11-28 21:16:30",
+            "event": "Database restored",
+            "restored_from": "restore_2026-11-28_21-16-29_backup_2026-11-28_21-15-57.sql"
+        },
+        {
+            "time": "2026-11-28 21:19:48",
+            "event": "Monthly backup created",
+            "file": "monthly_backup_2026-11.sql"
+        },
+        {
+            "time": "2026-11-29 00:06:36",
+            "event": "Full backup generated",
+            "file": "backup_2026-11-29_00-06-36.sql"
+        },
+        {
+            "time": "2026-11-29 00:06:59",
+            "event": "Database restored",
+            "restored_from": "backup_2026-11-29_00-06-36.sql"
+        },
+        {
+            "time": "2026-12-01 09:44:37",
+            "event": "Automatic monthly backup created",
+            "file": "monthly_backup_2026-12.sql"
+        },
+        {
+            "time": "2026-12-02 19:57:08",
+            "event": "Full backup generated",
+            "file": "backup_2026-12-02_19-57-07.sql"
+        },
+        {
+            "time": "2026-12-02 20:40:53",
+            "event": "Database restored",
+            "restored_from": "backup_2026-12-02_19-57-07.sql"
+        },
+        {
+            "time": "2026-12-05 23:17:02",
+            "event": "Full backup generated",
+            "file": "backup_2026-12-05_23-17-02.sql"
+        },
+        {
+            "time": "2026-12-05 23:18:01",
+            "event": "Database restored",
+            "restored_from": "restore_2026-12-05_23-17-59_backup_2026-12-05_23-17-02.sql"
+        }
+    ],
+    "last_backup_before_crash": null,
+    "auto_restored": false
+}

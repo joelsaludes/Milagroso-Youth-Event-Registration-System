@@ -22,13 +22,246 @@ if (!$event) {
     exit();
 }
 
+function buildConfiguredMailer(): PHPMailer
+{
+    $mail = new PHPMailer(true);
+    $mail->isSMTP();
+    $mail->Host       = 'smtp.gmail.com';
+    $mail->SMTPAuth   = true;
+    $mail->Username   = 'milagrosoeventregistration@gmail.com';
+    $mail->Password   = 'xmcxzymummieddsj';
+    $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+    $mail->Port       = 587;
+    $mail->CharSet    = PHPMailer::CHARSET_UTF8;
+    $mail->SMTPOptions = array(
+        'ssl' => array(
+            'verify_peer' => false,
+            'verify_peer_name' => false,
+            'allow_self_signed' => true
+        )
+    );
+    $mail->setFrom('milagrosoeventregistration@gmail.com', 'Milagroso Youth Event Registration System');
+    $mail->addReplyTo('milagrosoeventregistration@gmail.com', 'Milagroso Youth Event Registration System');
+    $mail->isHTML(true);
+    return $mail;
+}
+
 $successMsg = '';
 $errorMsg = '';
 $currentDate = date('Y-m-d');
 $isEventPassed = ($currentDate > $event['event_date']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['upload_individual_cert'])) {
+    if (isset($_POST['send_participant_broadcast'])) {
+        $broadcastSubject = trim($_POST['broadcast_subject'] ?? '');
+        $broadcastMessage = trim($_POST['broadcast_message'] ?? '');
+        $selectedUserIdsRaw = $_POST['recipient_user_ids'] ?? [];
+
+        $selectedUserIds = [];
+        if (is_array($selectedUserIdsRaw)) {
+            foreach ($selectedUserIdsRaw as $uidVal) {
+                $uidInt = intval($uidVal);
+                if ($uidInt > 0 && !in_array($uidInt, $selectedUserIds, true)) {
+                    $selectedUserIds[] = $uidInt;
+                }
+            }
+        }
+
+        if ($broadcastSubject === '' || $broadcastMessage === '') {
+            $errorMsg = "Please enter both a subject and a message before sending the broadcast email.";
+        } elseif (empty($selectedUserIds)) {
+            $errorMsg = "Please select at least one participant to receive the broadcast email.";
+        } else {
+            $placeholders = implode(',', array_fill(0, count($selectedUserIds), '?'));
+            $types = 'i' . str_repeat('i', count($selectedUserIds));
+            $recSql = "
+                SELECT DISTINCT u.user_id, u.first_name, u.last_name, u.email
+                FROM event_applications ea
+                JOIN users u ON ea.user_id = u.user_id
+                WHERE ea.event_id = ?
+                  AND ea.application_status IN ('Approved', 'Pending')
+                  AND u.user_id IN ($placeholders)
+                  AND u.email IS NOT NULL
+                  AND TRIM(u.email) != ''
+            ";
+            $recStmt = $conn->prepare($recSql);
+            $bindParams = array_merge([$eventId], $selectedUserIds);
+            $recStmt->bind_param($types, ...$bindParams);
+            $recStmt->execute();
+            $recRes = $recStmt->get_result();
+
+            $recipients = [];
+            while ($rRow = $recRes->fetch_assoc()) {
+                $cleanEmail = trim((string)$rRow['email']);
+                if (filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+                    $rRow['email'] = $cleanEmail;
+                    $recipients[] = $rRow;
+                }
+            }
+            $recStmt->close();
+
+            if (empty($recipients)) {
+                $errorMsg = "No valid event participants with active email addresses were found for your selection.";
+            } else {
+                $formattedEventDate = !empty($event['event_date']) ? date('F j, Y', strtotime($event['event_date'])) : 'TBA';
+                $formattedEventTime = !empty($event['start_time']) ? date('g:i A', strtotime($event['start_time'])) : '';
+                if (!empty($event['end_time'])) {
+                    $formattedEventTime .= ($formattedEventTime !== '' ? ' – ' : '') . date('g:i A', strtotime($event['end_time']));
+                }
+                $eventVenue = (string)($event['location'] ?? 'TBA');
+                $eventTitleStr = (string)($event['event_title'] ?? 'Community Event');
+                $systemNameSafe = setting_html('system_name');
+
+                $sentCount = 0;
+                $failedEmails = [];
+
+                foreach ($recipients as $rcp) {
+                    $rEmail = trim((string)$rcp['email']);
+                    $rFirst = trim((string)($rcp['first_name'] ?? 'Youth Member'));
+                    $rFullName = trim((string)(($rcp['first_name'] ?? '') . ' ' . ($rcp['last_name'] ?? '')));
+                    if ($rFullName === '') {
+                        $rFullName = $rFirst;
+                    }
+                    $rUid = intval($rcp['user_id']);
+
+                    $safeFullName = htmlspecialchars($rFullName, ENT_QUOTES, 'UTF-8');
+                    $safeSubject = htmlspecialchars($broadcastSubject, ENT_QUOTES, 'UTF-8');
+                    $safeMessageHtml = nl2br(htmlspecialchars($broadcastMessage, ENT_QUOTES, 'UTF-8'));
+                    $safeEventTitle = htmlspecialchars($eventTitleStr, ENT_QUOTES, 'UTF-8');
+                    $safeSchedule = htmlspecialchars($formattedEventDate . ($formattedEventTime !== '' ? ' • ' . $formattedEventTime : ''), ENT_QUOTES, 'UTF-8');
+                    $safeVenue = htmlspecialchars($eventVenue, ENT_QUOTES, 'UTF-8');
+
+                    $plainBody = "Hello {$rFullName},\n\n"
+                        . "Milagroso Youth Event Update: {$eventTitleStr}\n"
+                        . "Date & Time: {$formattedEventDate}" . ($formattedEventTime !== '' ? " ({$formattedEventTime})" : "") . "\n"
+                        . "Venue: {$eventVenue}\n\n"
+                        . "{$broadcastMessage}\n\n"
+                        . "Thank you for being an active part of our youth community. We look forward to seeing you!\n\n"
+                        . "Warm regards,\nMilagroso Youth Event Registration Team";
+
+                    try {
+                        $mail = buildConfiguredMailer();
+                        $mail->addAddress($rEmail, $rFullName);
+                        $mail->Subject = $broadcastSubject;
+                        $mail->AltBody = $plainBody;
+                        $mail->Body = '
+                        <!DOCTYPE html>
+                        <html lang="en">
+                        <head>
+                            <meta charset="UTF-8">
+                            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                            <meta name="color-scheme" content="light dark">
+                            <meta name="supported-color-schemes" content="light dark">
+                            <title>' . $safeSubject . '</title>
+                            <style>
+                                :root {
+                                    color-scheme: light dark;
+                                    supported-color-schemes: light dark;
+                                }
+                                @media (prefers-color-scheme: dark) {
+                                    .me-mail-outer { background-color: #111317 !important; color: #ffffff !important; }
+                                    .me-mail-card { background-color: #181a1f !important; border-color: #2f3542 !important; }
+                                    .me-mail-body { background-color: #181a1f !important; color: #ffffff !important; }
+                                    .me-mail-text { color: #ffffff !important; }
+                                    .me-mail-callout { background-color: #26160d !important; border-color: #ea580c !important; }
+                                    .me-mail-meta { background-color: #121418 !important; border-color: #2f3542 !important; }
+                                    .me-mail-footer { background-color: #121418 !important; border-top-color: #2f3542 !important; color: #ffffff !important; }
+                                }
+                            </style>
+                        </head>
+                        <body class="me-mail-outer" style="margin: 0; padding: 24px 14px; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+                            <div class="me-mail-card" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);">
+                                <div style="background: linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f97316 100%); padding: 26px 28px;">
+                                    <div style="display: inline-block; background-color: #ffedd5; color: #7c2d12; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px; border: 1px solid #fdba74;">
+                                        MILAGROSO YOUTH &bull; EVENT ANNOUNCEMENT
+                                    </div>
+                                    <h2 style="margin: 0; font-size: 22px; line-height: 1.28; font-weight: 800; color: #ffffff;">
+                                        ' . $safeSubject . '
+                                    </h2>
+                                    <p style="margin: 8px 0 0 0; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: #ffffff;">
+                                        ' . $safeEventTitle . '
+                                    </p>
+                                </div>
+
+                                <div class="me-mail-body" style="padding: 28px; background-color: #ffffff; color: #0f172a; line-height: 1.65;">
+                                    <p class="me-mail-text" style="margin: 0 0 14px 0; font-size: 15px; color: #0f172a;">
+                                        Hello <strong class="me-mail-text" style="color: #0f172a;">' . $safeFullName . '</strong>,
+                                    </p>
+                                    <p class="me-mail-text" style="margin: 0 0 18px 0; font-size: 14.5px; color: #0f172a;">
+                                        We are pleased to share an important update regarding <strong style="color: #ea580c;">' . $safeEventTitle . '</strong>. Please review the announcement details below:
+                                    </p>
+
+                                    <div class="me-mail-callout" style="background-color: #fff7ed; border: 1.5px solid #fb923c; border-left: 5px solid #ea580c; border-radius: 14px; padding: 16px 18px; margin-bottom: 20px; color: #0f172a; font-size: 14.5px;">
+                                        <div style="display: inline-block; background-color: #ea580c; color: #ffffff; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; margin-bottom: 10px;">
+                                            ANNOUNCEMENT &amp; HIGHLIGHTS
+                                        </div>
+                                        <div class="me-mail-text" style="color: #0f172a;">
+                                            ' . $safeMessageHtml . '
+                                        </div>
+                                    </div>
+
+                                    <table class="me-mail-meta" width="100%" cellpadding="8" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; font-size: 13px;">
+                                        <tr>
+                                            <td class="me-mail-text" style="color: #475569; font-weight: 700; width: 28%;">Event</td>
+                                            <td class="me-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeEventTitle . '</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="me-mail-text" style="color: #475569; font-weight: 700;">Schedule</td>
+                                            <td class="me-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeSchedule . '</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="me-mail-text" style="color: #475569; font-weight: 700;">Venue</td>
+                                            <td class="me-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeVenue . '</td>
+                                        </tr>
+                                    </table>
+
+                                    <p class="me-mail-text" style="margin: 0 0 18px 0; font-size: 14px; color: #0f172a;">
+                                        Thank you for your continued support and participation. We look forward to seeing you there!
+                                    </p>
+
+                                    <p class="me-mail-text" style="margin: 0; font-size: 14px; color: #0f172a;">
+                                        Warm regards,<br><strong class="me-mail-text" style="color: #0f172a;">' . $systemNameSafe . ' Team</strong>
+                                    </p>
+                                </div>
+
+                                <div class="me-mail-footer" style="padding: 14px 28px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #0f172a; text-align: center;">
+                                    Milagroso Youth Event Registration System &bull; Barangay Milagroso, Sogod, Southern Leyte
+                                </div>
+                            </div>
+                        </body>
+                        </html>';
+
+                        $mail->send();
+                        $sentCount++;
+
+                        $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'Event Broadcast', ?, ?, 'Sent')");
+                        if ($logStmt) {
+                            $logStmt->bind_param("iisss", $rUid, $eventId, $rEmail, $broadcastSubject, $plainBody);
+                            $logStmt->execute();
+                            $logStmt->close();
+                        }
+                    } catch (Exception $e) {
+                        $errDetail = isset($mail) && !empty($mail->ErrorInfo) ? $mail->ErrorInfo : $e->getMessage();
+                        $failedEmails[] = $rEmail . ' (' . $errDetail . ')';
+                        $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'Event Broadcast', ?, ?, 'Failed')");
+                        if ($logStmt) {
+                            $logStmt->bind_param("iisss", $rUid, $eventId, $rEmail, $broadcastSubject, $plainBody);
+                            $logStmt->execute();
+                            $logStmt->close();
+                        }
+                    }
+                }
+
+                if ($sentCount > 0 && empty($failedEmails)) {
+                    $successMsg = "Broadcast email successfully delivered to {$sentCount} selected participant(s).";
+                } elseif ($sentCount > 0 && !empty($failedEmails)) {
+                    $successMsg = "Delivered to {$sentCount} participant(s), but failed for: " . implode(', ', $failedEmails);
+                } else {
+                    $errorMsg = "Broadcast email could not be sent: " . (!empty($failedEmails) ? implode('; ', $failedEmails) : 'SMTP delivery failed.');
+                }
+            }
+        }
+    } elseif (isset($_POST['upload_individual_cert'])) {
         $targetUserId = intval($_POST['target_user_id'] ?? 0);
         $fileKey = 'cert_file_' . $targetUserId;
 
@@ -91,56 +324,137 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pUser = $uQuery->get_result()->fetch_assoc();
                     $uQuery->close();
 
-                    if ($pUser) {
-                        $mail = new PHPMailer(true);
+                    if ($pUser && filter_var(trim((string)$pUser['email']), FILTER_VALIDATE_EMAIL)) {
+                        $pEmail = trim((string)$pUser['email']);
+                        $pFirst = trim((string)($pUser['first_name'] ?? 'Youth Member'));
+                        $pFullName = trim((string)(($pUser['first_name'] ?? '') . ' ' . ($pUser['last_name'] ?? '')));
+                        if ($pFullName === '') {
+                            $pFullName = $pFirst;
+                        }
+
+                        $safeFullName = htmlspecialchars($pFullName, ENT_QUOTES, 'UTF-8');
+                        $safeEventTitle = htmlspecialchars((string)$event['event_title'], ENT_QUOTES, 'UTF-8');
+                        $safeEventDate = !empty($event['event_date']) ? htmlspecialchars(date('F j, Y', strtotime($event['event_date'])), ENT_QUOTES, 'UTF-8') : 'TBA';
+                        $safeVenue = htmlspecialchars((string)($event['location'] ?? 'TBA'), ENT_QUOTES, 'UTF-8');
+                        $systemNameSafe = setting_html('system_name');
+                        $certSubject = 'Your Official Certificate for ' . $event['event_title'] . ' - ' . setting('system_short_name');
+                        $safeCertSubject = htmlspecialchars($certSubject, ENT_QUOTES, 'UTF-8');
+
+                        $certPlainBody = "Hello {$pFullName},\n\n"
+                            . "Congratulations! Your official participation certificate for '{$event['event_title']}' is now ready and uploaded to your Milagroso Youth Event Registration account.\n\n"
+                            . "Event: {$event['event_title']}\n"
+                            . "Date: " . (!empty($event['event_date']) ? date('F j, Y', strtotime($event['event_date'])) : 'TBA') . "\n"
+                            . "Venue: " . ($event['location'] ?? 'TBA') . "\n\n"
+                            . "Log in to your youth portal and visit the Badges & Certificates section to view and download your PDF certificate.\n\n"
+                            . "Warm regards,\nMilagroso Youth Event Registration Team";
+
                         try {
-                            $mail->isSMTP();
-                            $mail->Host       = 'smtp.gmail.com';
-                            $mail->SMTPAuth   = true;
-                            $mail->Username   = 'milagrosoeventregistration@gmail.com';
-                            $mail->Password   = 'xmcxzymummieddsj';
-                            $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-                            $mail->Port       = 587;
-
-                            $mail->SMTPOptions = array(
-                                'ssl' => array(
-                                    'verify_peer' => false,
-                                    'verify_peer_name' => false,
-                                    'allow_self_signed' => true
-                                )
-                            );
-
-                            $mail->setFrom('milagrosoeventregistration@gmail.com', 'Milagroso Youth Event Registration System');
-                            $mail->addAddress($pUser['email'], $pUser['first_name'] . ' ' . $pUser['last_name']);
-
-                            $mail->isHTML(true);
-                            $mail->Subject = 'Your Certificate for ' . $event['event_title'] . ' - ' . setting('system_short_name');
-                            $mail->Body    = '
+                            $mail = buildConfiguredMailer();
+                            $mail->addAddress($pEmail, $pFullName);
+                            $mail->Subject = $certSubject;
+                            $mail->AltBody = $certPlainBody;
+                            $mail->Body = '
                             <!DOCTYPE html>
-                            <html>
-                            <head><meta charset="UTF-8"><title>Certificate Notification</title></head>
-                            <body style="margin: 0; padding: 0; background-color: #f4f7f6; font-family: \'Segoe UI\', Tahoma, Geneva, Verdana, sans-serif;">
-                                <table align="center" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; background-color: #ffffff; margin: 40px auto; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-                                    <tr>
-                                        <td style="background-color: #0f172a; padding: 30px; text-align: center;">
-                                            <h1 style="color: #ffffff; margin: 0; font-size: 18px; font-weight: 700;">Official Certificate Issued</h1>
-                                            <p style="color: #94a3b8; margin: 2px 0 0 0; font-size: 12px;">Milagroso Youth Event Portal</p>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 40px 30px; color: #334155;">
-                                            <h2 style="margin-top: 0; color: #1e293b; font-size: 20px;">Hello, ' . htmlspecialchars($pUser['first_name']) . '!</h2>
-                                            <p style="line-height: 1.6; font-size: 15px; color: #475569;">Your official participation certificate for <strong>' . htmlspecialchars($event['event_title']) . '</strong> has been uploaded to your account.</p>
-                                            <p style="line-height: 1.6; font-size: 14px; color: #64748b;">You can log in to your youth portal account to view and download your certificate anytime.</p>
-                                            <p style="margin-top: 30px; margin-bottom: 0; font-size: 15px; color: #334155;">Best regards,<br><strong>' . setting_html('system_name') . ' Team</strong></p>
-                                        </td>
-                                    </tr>
-                                </table>
+                            <html lang="en">
+                            <head>
+                                <meta charset="UTF-8">
+                                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                                <meta name="color-scheme" content="light dark">
+                                <meta name="supported-color-schemes" content="light dark">
+                                <title>' . $safeCertSubject . '</title>
+                                <style>
+                                    :root {
+                                        color-scheme: light dark;
+                                        supported-color-schemes: light dark;
+                                    }
+                                    @media (prefers-color-scheme: dark) {
+                                        .cert-mail-outer { background-color: #111317 !important; color: #ffffff !important; }
+                                        .cert-mail-card { background-color: #181a1f !important; border-color: #2f3542 !important; }
+                                        .cert-mail-body { background-color: #181a1f !important; color: #ffffff !important; }
+                                        .cert-mail-text { color: #ffffff !important; }
+                                        .cert-mail-badge-box { background-color: #26160d !important; border-color: #ea580c !important; }
+                                        .cert-mail-meta { background-color: #121418 !important; border-color: #2f3542 !important; }
+                                        .cert-mail-footer { background-color: #121418 !important; border-top-color: #2f3542 !important; color: #ffffff !important; }
+                                    }
+                                </style>
+                            </head>
+                            <body class="cert-mail-outer" style="margin: 0; padding: 24px 14px; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+                                <div class="cert-mail-card" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);">
+                                    <div style="background: linear-gradient(135deg, #9a3412 0%, #ea580c 52%, #f59e0b 100%); padding: 28px 28px;">
+                                        <div style="display: inline-block; background-color: #fef3c7; color: #78350f; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px; border: 1px solid #fcd34d;">
+                                            MILAGROSO YOUTH &bull; CERTIFICATE ISSUED
+                                        </div>
+                                        <h2 style="margin: 0; font-size: 22px; line-height: 1.28; font-weight: 800; color: #ffffff;">
+                                            Your Official Certificate Is Ready!
+                                        </h2>
+                                        <p style="margin: 8px 0 0 0; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: #ffffff;">
+                                            ' . $safeEventTitle . '
+                                        </p>
+                                    </div>
+
+                                    <div class="cert-mail-body" style="padding: 28px; background-color: #ffffff; color: #0f172a; line-height: 1.65;">
+                                        <p class="cert-mail-text" style="margin: 0 0 14px 0; font-size: 15px; color: #0f172a;">
+                                            Warm greetings, <strong class="cert-mail-text" style="color: #0f172a;">' . $safeFullName . '</strong>!
+                                        </p>
+                                        <p class="cert-mail-text" style="margin: 0 0 18px 0; font-size: 14.5px; color: #0f172a;">
+                                            Thank you for your active participation and contribution in <strong style="color: #ea580c;">' . $safeEventTitle . '</strong>. Your official certificate has been uploaded and is now available in your portal account.
+                                        </p>
+
+                                        <div class="cert-mail-badge-box" style="background-color: #fff7ed; border: 1.5px solid #fb923c; border-left: 5px solid #d97706; border-radius: 14px; padding: 16px 18px; margin-bottom: 20px; color: #0f172a; font-size: 14px;">
+                                            <div style="display: inline-block; background-color: #d97706; color: #ffffff; font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px;">
+                                                HOW TO ACCESS YOUR CERTIFICATE
+                                            </div>
+                                            <div class="cert-mail-text" style="color: #0f172a;">
+                                                Log in to your <strong>Milagroso Youth Event Registration</strong> account and open <strong>Badges &amp; Certificates</strong> to view and download your PDF copy anytime.
+                                            </div>
+                                        </div>
+
+                                        <table class="cert-mail-meta" width="100%" cellpadding="8" cellspacing="0" border="0" style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 20px; font-size: 13px;">
+                                            <tr>
+                                                <td class="cert-mail-text" style="color: #475569; font-weight: 700; width: 28%;">Event</td>
+                                                <td class="cert-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeEventTitle . '</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="cert-mail-text" style="color: #475569; font-weight: 700;">Event Date</td>
+                                                <td class="cert-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeEventDate . '</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="cert-mail-text" style="color: #475569; font-weight: 700;">Venue</td>
+                                                <td class="cert-mail-text" style="color: #0f172a; font-weight: 700;">' . $safeVenue . '</td>
+                                            </tr>
+                                        </table>
+
+                                        <p class="cert-mail-text" style="margin: 0 0 18px 0; font-size: 14px; color: #0f172a;">
+                                            We appreciate your time, effort, and commitment to our youth programs. Keep shining and inspiring our community!
+                                        </p>
+
+                                        <p class="cert-mail-text" style="margin: 0; font-size: 14px; color: #0f172a;">
+                                            With gratitude,<br><strong class="cert-mail-text" style="color: #0f172a;">' . $systemNameSafe . ' Team</strong>
+                                        </p>
+                                    </div>
+
+                                    <div class="cert-mail-footer" style="padding: 14px 28px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #0f172a; text-align: center;">
+                                        Milagroso Youth Event Registration System &bull; Barangay Milagroso, Sogod, Southern Leyte
+                                    </div>
+                                </div>
                             </body>
                             </html>';
 
                             $mail->send();
-                        } catch (Exception $e) {}
+                            $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'Certificate Issued', ?, ?, 'Sent')");
+                            if ($logStmt) {
+                                $logStmt->bind_param("iisss", $targetUserId, $eventId, $pEmail, $certSubject, $certPlainBody);
+                                $logStmt->execute();
+                                $logStmt->close();
+                            }
+                        } catch (Exception $e) {
+                            $logStmt = $conn->prepare("INSERT INTO email_logs (user_id, event_id, recipient_email, email_type, subject, message, delivery_status) VALUES (?, ?, ?, 'Certificate Issued', ?, ?, 'Failed')");
+                            if ($logStmt) {
+                                $logStmt->bind_param("iisss", $targetUserId, $eventId, $pEmail, $certSubject, $certPlainBody);
+                                $logStmt->execute();
+                                $logStmt->close();
+                            }
+                        }
                     }
                 } else {
                     $errorMsg = "Failed to move uploaded PDF file.";
@@ -177,6 +491,18 @@ $countsQ = $conn->query("SELECT
     SUM(CASE WHEN application_status = 'Declined' THEN 1 ELSE 0 END) AS declined_count
     FROM event_applications WHERE event_id = $eventId");
 $stats = $countsQ->fetch_assoc();
+
+$allApprovedStmt = $conn->prepare("
+    SELECT DISTINCT u.user_id, u.first_name, u.last_name, u.email, ea.application_status
+    FROM event_applications ea
+    JOIN users u ON ea.user_id = u.user_id
+    WHERE ea.event_id = ? AND ea.application_status IN ('Approved', 'Pending')
+    ORDER BY u.first_name ASC, u.last_name ASC
+");
+$allApprovedStmt->bind_param("i", $eventId);
+$allApprovedStmt->execute();
+$allApprovedParticipants = $allApprovedStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$allApprovedStmt->close();
 
 $page = isset($_GET['page']) ? (int)$_GET['page'] : 1;
 $limit = 20;
@@ -217,6 +543,15 @@ $totalPages = ceil($totalParticipants / $limit);
 <link rel="stylesheet" href="../../CSS/Admins/manage_event.css">
 
 <style>
+    .btn-hub.back {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+    }
+    .btn-hub.back:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
     .custom-file-upload {
         display: inline-flex;
         align-items: center;
@@ -245,6 +580,120 @@ $totalPages = ceil($totalParticipants / $limit);
     .participant-name-link:hover {
         color: #0284c7;
         text-decoration: underline;
+    }
+    .participants-toolbar-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .btn-broadcast-trigger {
+        background: #0f172a;
+        color: #ffffff;
+        border: none;
+        padding: 10px 14px;
+        border-radius: 8px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: all 0.2s ease;
+    }
+    .btn-broadcast-trigger:hover {
+        background: #f25c43;
+    }
+    .broadcast-field-group {
+        margin-bottom: 14px;
+        text-align: left;
+    }
+    .broadcast-field-group label {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 6px;
+    }
+    .broadcast-input,
+    .broadcast-textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        font-family: inherit;
+        color: #0f172a;
+        background: #f8fafc;
+    }
+    .broadcast-input:focus,
+    .broadcast-textarea:focus {
+        outline: none;
+        border-color: #f25c43;
+        background: #ffffff;
+    }
+    .recipient-selector-box {
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        background: #f8fafc;
+        padding: 10px 12px;
+        max-height: 170px;
+        overflow-y: auto;
+    }
+    .recipient-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 0.78rem;
+        color: #475569;
+    }
+    .recipient-mini-btn {
+        background: #e2e8f0;
+        color: #0f172a;
+        border: none;
+        border-radius: 6px;
+        padding: 3px 8px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .recipient-option-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 4px;
+        border-bottom: 1px solid #e2e8f0;
+        font-size: 0.84rem;
+        color: #1e293b;
+        cursor: pointer;
+    }
+    .recipient-option-row:last-child {
+        border-bottom: none;
+    }
+    .btn-broadcast-submit {
+        width: 100%;
+        background: #f25c43;
+        color: #ffffff;
+        border: none;
+        padding: 11px 16px;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.2s ease;
+    }
+    .btn-broadcast-submit.is-blurred-disabled,
+    .btn-broadcast-submit:disabled {
+        filter: blur(1.2px);
+        opacity: 0.45;
+        cursor: not-allowed;
+        pointer-events: none;
     }
     .modal-overlay-custom {
         display: none;
@@ -292,6 +741,9 @@ $totalPages = ceil($totalParticipants / $limit);
             <p><i class="fa-regular fa-calendar"></i> <?= date('M d, Y', strtotime($event['event_date'])) ?> | <i class="fa-solid fa-location-dot"></i> <?= htmlspecialchars($event['location']) ?></p>
         </div>
         <div class="hub-actions">
+            <a href="events_list.php" class="btn-hub back">
+                <i class="fa-solid fa-arrow-left"></i> Back to Events
+            </a>
             <?php if ($event['participation_type'] === 'Team-Based'): ?>
                 <a href="manage_teams.php?event_id=<?= $eventId ?>" class="btn-hub team">
                     <i class="fa-solid fa-people-group"></i> Manage Teams
@@ -332,9 +784,14 @@ $totalPages = ceil($totalParticipants / $limit);
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px;">
             <h3 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin: 0;"><i class="fa-solid fa-users" style="color: #0284c7;"></i> Approved Participants & Certificates (<?= $totalParticipants ?>)</h3>
             
-            <div style="position: relative; width: 280px;">
-                <i class="fa-solid fa-search" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8;"></i>
-                <input type="text" id="liveSearchInput" value="<?= htmlspecialchars($searchQuery) ?>" placeholder="Search participant name..." style="width: 100%; padding: 10px 14px 10px 38px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none; background: #f8fafc;">
+            <div class="participants-toolbar-controls">
+                <div style="position: relative; width: 260px;">
+                    <i class="fa-solid fa-search" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8;"></i>
+                    <input type="text" id="liveSearchInput" value="<?= htmlspecialchars($searchQuery) ?>" placeholder="Search participant name..." style="width: 100%; padding: 10px 14px 10px 38px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none; background: #f8fafc;">
+                </div>
+                <button type="button" class="btn-broadcast-trigger" onclick="openBroadcastModal()">
+                    <i class="fa-solid fa-bullhorn"></i> Broadcast Email
+                </button>
             </div>
         </div>
 
@@ -471,6 +928,59 @@ $totalPages = ceil($totalParticipants / $limit);
     </div>
 </div>
 
+<div id="broadcastEmailModal" class="modal-overlay-custom">
+    <div class="modal-card-custom">
+        <div class="modal-header-custom">
+            <h3 style="margin: 0; font-size: 1.05rem;"><i class="fa-solid fa-bullhorn"></i> Promotional Event Broadcast</h3>
+            <button type="button" onclick="closeBroadcastModal()" style="background: none; border: none; color: #fff; font-size: 1.2rem; cursor: pointer;"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body-custom">
+            <form action="manage_event.php?id=<?= $eventId ?>" method="POST" id="broadcastEmailForm">
+                <div class="broadcast-field-group">
+                    <label>Select Recipients (Approved / Pending Participants)</label>
+                    <div class="recipient-toolbar">
+                        <span id="selectedRecipientCountText">0 selected</span>
+                        <div style="display: flex; gap: 6px;">
+                            <button type="button" class="recipient-mini-btn" onclick="toggleAllRecipients(true)">Select All</button>
+                            <button type="button" class="recipient-mini-btn" onclick="toggleAllRecipients(false)">Clear</button>
+                        </div>
+                    </div>
+                    <div class="recipient-selector-box">
+                        <?php if (!empty($allApprovedParticipants)): ?>
+                            <?php foreach ($allApprovedParticipants as $ap): ?>
+                                <?php $apId = intval($ap['user_id']); ?>
+                                <label class="recipient-option-row">
+                                    <input type="checkbox" name="recipient_user_ids[]" value="<?= $apId ?>" class="broadcast-recipient-checkbox" onchange="updateBroadcastButtonState()">
+                                    <span>
+                                        <strong><?= htmlspecialchars(trim(($ap['first_name'] ?? '') . ' ' . ($ap['last_name'] ?? '')), ENT_QUOTES, 'UTF-8') ?></strong>
+                                        <small style="color: #64748b;">(<?= htmlspecialchars($ap['email'] ?? '', ENT_QUOTES, 'UTF-8') ?> &bull; <?= htmlspecialchars($ap['application_status'] ?? 'Approved', ENT_QUOTES, 'UTF-8') ?>)</small>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <div style="font-size: 0.82rem; color: #64748b; padding: 6px 0;">No participants available for this event.</div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="broadcast-field-group">
+                    <label for="broadcastSubjectInput">Email Subject *</label>
+                    <input type="text" id="broadcastSubjectInput" name="broadcast_subject" class="broadcast-input" placeholder="e.g., Don't Miss Out: Tournament Brackets & Call Time" oninput="updateBroadcastButtonState()">
+                </div>
+
+                <div class="broadcast-field-group">
+                    <label for="broadcastMessageInput">Promotional / Event Message *</label>
+                    <textarea id="broadcastMessageInput" name="broadcast_message" rows="4" class="broadcast-textarea" placeholder="Write your event highlight, reminder, or announcement..." oninput="updateBroadcastButtonState()"></textarea>
+                </div>
+
+                <button type="submit" name="send_participant_broadcast" id="broadcastSubmitBtn" class="btn-broadcast-submit is-blurred-disabled" disabled>
+                    <i class="fa-solid fa-paper-plane"></i> Broadcast Email
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div id="participantModal" class="modal-overlay-custom">
     <div class="modal-card-custom">
         <div class="modal-header-custom">
@@ -498,6 +1008,51 @@ $totalPages = ceil($totalParticipants / $limit);
 </div>
 
 <script>
+    function openBroadcastModal() {
+        const modal = document.getElementById('broadcastEmailModal');
+        if (modal) {
+            modal.style.display = 'flex';
+            updateBroadcastButtonState();
+        }
+    }
+
+    function closeBroadcastModal() {
+        const modal = document.getElementById('broadcastEmailModal');
+        if (modal) {
+            modal.style.display = 'none';
+        }
+    }
+
+    function toggleAllRecipients(checked) {
+        document.querySelectorAll('.broadcast-recipient-checkbox').forEach(cb => {
+            cb.checked = checked;
+        });
+        updateBroadcastButtonState();
+    }
+
+    function updateBroadcastButtonState() {
+        const subjectEl = document.getElementById('broadcastSubjectInput');
+        const messageEl = document.getElementById('broadcastMessageInput');
+        const submitBtn = document.getElementById('broadcastSubmitBtn');
+        const countLabel = document.getElementById('selectedRecipientCountText');
+        const checkedBoxes = document.querySelectorAll('.broadcast-recipient-checkbox:checked');
+
+        const selectedCount = checkedBoxes ? checkedBoxes.length : 0;
+        if (countLabel) {
+            countLabel.textContent = selectedCount + ' selected';
+        }
+
+        const hasSubject = subjectEl && subjectEl.value.trim().length > 0;
+        const hasMessage = messageEl && messageEl.value.trim().length > 0;
+        const hasRecipients = selectedCount > 0;
+
+        const isReady = hasSubject && hasMessage && hasRecipients;
+        if (submitBtn) {
+            submitBtn.disabled = !isReady;
+            submitBtn.classList.toggle('is-blurred-disabled', !isReady);
+        }
+    }
+
     function updateFileName(input, userId) {
         const span = document.getElementById('fileName_' + userId);
         if (input.files && input.files[0]) {
@@ -538,8 +1093,12 @@ $totalPages = ceil($totalParticipants / $limit);
 
     window.onclick = function(event) {
         const modal = document.getElementById('participantModal');
+        const broadcastModal = document.getElementById('broadcastEmailModal');
         if (event.target === modal) {
             closeParticipantModal();
+        }
+        if (event.target === broadcastModal) {
+            closeBroadcastModal();
         }
     }
 
@@ -573,6 +1132,10 @@ $totalPages = ceil($totalParticipants / $limit);
             }, 400);
         });
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        updateBroadcastButtonState();
+    });
 
     <?php if (!empty($successMsg)): ?>
         Swal.fire({ 

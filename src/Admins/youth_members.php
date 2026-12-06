@@ -39,7 +39,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $mailSubject = trim($_POST['email_subject'] ?? '');
     $mailBodyText = trim($_POST['email_message'] ?? '');
     $sendType = $_POST['send_type'] ?? 'filter';
-    
     $recipientQuery = "";
     $params = [];
     $types = "";
@@ -49,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!empty($selectedIds)) {
             $idsInt = array_map('intval', $selectedIds);
             $placeholders = implode(',', array_fill(0, count($idsInt), '?'));
-            $recipientQuery = "SELECT user_id, email, first_name, last_name FROM users WHERE user_id IN ($placeholders)";
+            $recipientQuery = "SELECT user_id, email, first_name, last_name FROM users WHERE account_status IN ('Active', 'active', 'Approved', 'approved') AND user_id IN ($placeholders)";
             $params = $idsInt;
             $types = str_repeat('i', count($idsInt));
         } else {
@@ -59,9 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $targetSk = trim($_POST['target_sk'] ?? '');
         $targetClass = trim($_POST['target_classification'] ?? '');
         $targetPurok = trim($_POST['target_purok'] ?? '');
-        $targetStatus = trim($_POST['target_status'] ?? '');
 
-        $queryWhere = " WHERE 1=1";
+        $queryWhere = " WHERE account_status IN ('Active', 'active', 'Approved', 'approved')";
         if (!empty($targetSk)) {
             $queryWhere .= " AND sk_voter = ?";
             $params[] = $targetSk;
@@ -75,11 +73,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!empty($targetPurok)) {
             $queryWhere .= " AND purok = ?";
             $params[] = $targetPurok;
-            $types .= "s";
-        }
-        if (!empty($targetStatus)) {
-            $queryWhere .= " AND account_status = ?";
-            $params[] = $targetStatus;
             $types .= "s";
         }
         $recipientQuery = "SELECT user_id, email, first_name, last_name FROM users" . $queryWhere;
@@ -106,26 +99,118 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $mail->setFrom('milagrosoeventregistration@gmail.com', 'Milagroso Youth Council');
             $mail->isHTML(true);
 
+            $safeSubject = htmlspecialchars($mailSubject, ENT_QUOTES, 'UTF-8');
+
             while ($rec = $recResult->fetch_assoc()) {
                 $recipientEmail = $rec['email'];
-                $personalizedMsg = nl2br(htmlspecialchars($mailBodyText));
+                $fullMemberName = trim((string)($rec['first_name'] ?? '') . ' ' . (string)($rec['last_name'] ?? ''));
+                if ($fullMemberName === '') {
+                    $fullMemberName = (string)($rec['first_name'] ?? 'Youth Member');
+                }
+                $safeMemberName = htmlspecialchars($fullMemberName, ENT_QUOTES, 'UTF-8');
+                $personalizedMsg = nl2br(htmlspecialchars($mailBodyText, ENT_QUOTES, 'UTF-8'));
 
                 $mail->clearAddresses();
-                $mail->addAddress($recipientEmail, $rec['first_name']);
+                $mail->addAddress($recipientEmail, $fullMemberName);
                 $mail->Subject = $mailSubject;
                 $mail->Body = '
                 <!DOCTYPE html>
-                <html>
-                <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: Arial, sans-serif;">
-                    <div style="max-width: 600px; margin: 40px auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.02);">
-                        <div style="background-color: #0f172a; padding: 24px; text-align: center;">
-                            <h2 style="color: #ffffff; margin: 0; font-size: 20px;">Barangay Milagroso Youth Council</h2>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <meta name="color-scheme" content="light dark">
+                    <meta name="supported-color-schemes" content="light dark">
+                    <title>' . $safeSubject . '</title>
+                    <style>
+                        :root {
+                            color-scheme: light dark;
+                            supported-color-schemes: light dark;
+                        }
+                        @media (prefers-color-scheme: dark) {
+                            .ym-mail-outer {
+                                background-color: #111317 !important;
+                                color: #ffffff !important;
+                            }
+                            .ym-mail-card {
+                                background-color: #181a1f !important;
+                                border-color: #2f3542 !important;
+                            }
+                            .ym-mail-body {
+                                background-color: #181a1f !important;
+                                color: #ffffff !important;
+                            }
+                            .ym-mail-text {
+                                color: #ffffff !important;
+                            }
+                            .ym-mail-summary {
+                                background-color: #241911 !important;
+                                border-color: #f59e0b !important;
+                            }
+                            .ym-mail-row {
+                                border-bottom-color: rgba(251, 191, 36, 0.25) !important;
+                            }
+                            .ym-mail-footer {
+                                background-color: #121418 !important;
+                                border-top-color: #2f3542 !important;
+                                color: #ffffff !important;
+                            }
+                        }
+                    </style>
+                </head>
+                <body class="ym-mail-outer" style="margin: 0; padding: 24px 14px; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Helvetica, Arial, sans-serif; color: #0f172a;">
+                    <div class="ym-mail-card" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.10);">
+                        <div style="background: linear-gradient(135deg, #059669 0%, #10b981 55%, #f59e0b 100%); padding: 26px 28px;">
+                            <div style="display: inline-block; background-color: #fef08a; color: #0f172a; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 12px; border: 1px solid #0f172a;">
+                                YOUTH COUNCIL ANNOUNCEMENT
+                            </div>
+                            <h2 style="margin: 0; font-size: 23px; line-height: 1.25; font-weight: 800; color: #ffffff;">
+                                ' . $safeSubject . '
+                            </h2>
+                            <p style="margin: 8px 0 0 0; font-size: 14px; line-height: 1.45; font-weight: 600; color: #ffffff;">
+                                Official community update from the Barangay Milagroso Youth Council.
+                            </p>
                         </div>
-                        <div style="padding: 32px; color: #334155; line-height: 1.8;">
-                            <p style="font-size: 16px; margin-top: 0;">Dear <strong>' . htmlspecialchars($rec['first_name'] . ' ' . $rec['last_name']) . '</strong>,</p>
-                            <div style="padding: 10px 0;">' . $personalizedMsg . '</div>
-                            <p style="margin-top: 32px; font-size: 14px; color: #64748b;">Respectfully yours,</p>
-                            <p style="font-size: 15px; font-weight: bold; color: #0f172a; margin: 0;">Milagroso Youth Council Administration</p>
+
+                        <div class="ym-mail-body" style="padding: 28px; background-color: #ffffff; color: #0f172a; line-height: 1.65;">
+                            <p class="ym-mail-text" style="margin: 0 0 14px 0; font-size: 15px; color: #0f172a;">
+                                Dear <strong class="ym-mail-text" style="color: #0f172a;">' . $safeMemberName . '</strong>,
+                            </p>
+                            <p class="ym-mail-text" style="margin: 0 0 20px 0; font-size: 14.5px; color: #0f172a;">
+                                Thank you for being an active and valued youth member of Barangay Milagroso. Please find our official message below:
+                            </p>
+
+                            <div class="ym-mail-summary" style="background-color: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 14px; padding: 18px 20px; margin-bottom: 22px;">
+                                <div style="display: inline-block; background-color: #059669; color: #ffffff; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 4px 10px; border-radius: 6px; margin-bottom: 12px;">
+                                    OFFICIAL NOTICE DETAILS
+                                </div>
+                                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin-bottom: 12px;">
+                                    <tr>
+                                        <td class="ym-mail-text ym-mail-row" style="padding: 8px 8px 8px 0; border-bottom: 1px solid #fde68a; font-size: 13px; font-weight: 600; color: #0f172a; width: 32%;">Recipient</td>
+                                        <td class="ym-mail-text ym-mail-row" style="padding: 8px 0 8px 8px; border-bottom: 1px solid #fde68a; font-size: 13px; font-weight: 700; color: #0f172a; text-align: right;">' . $safeMemberName . '</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="ym-mail-text ym-mail-row" style="padding: 8px 8px 8px 0; border-bottom: 1px solid #fde68a; font-size: 13px; font-weight: 600; color: #0f172a; width: 32%;">Topic</td>
+                                        <td class="ym-mail-text ym-mail-row" style="padding: 8px 0 8px 8px; border-bottom: 1px solid #fde68a; font-size: 13px; font-weight: 700; color: #0f172a; text-align: right;">' . $safeSubject . '</td>
+                                    </tr>
+                                </table>
+                                <div class="ym-mail-text" style="font-size: 14px; line-height: 1.65; color: #0f172a;">
+                                    ' . $personalizedMsg . '
+                                </div>
+                            </div>
+
+                            <p class="ym-mail-text" style="margin: 0 0 18px 0; font-size: 14px; color: #0f172a;">
+                                We appreciate your continued involvement and support in building a vibrant, engaged youth community in Barangay Milagroso.
+                            </p>
+
+                            <p class="ym-mail-text" style="margin: 0; font-size: 14px; color: #0f172a;">
+                                Respectfully yours,<br>
+                                <strong class="ym-mail-text" style="color: #0f172a;">Milagroso Youth Council Administration</strong>
+                            </p>
+                        </div>
+
+                        <div class="ym-mail-footer" style="padding: 14px 28px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; color: #0f172a; text-align: center;">
+                            Milagroso Youth Event Registration System &bull; Sogod, Southern Leyte
                         </div>
                     </div>
                 </body>
@@ -157,7 +242,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     </script>";
 }
 
-$limit = 20;
+$limit = 10;
 $page = isset($_GET['page']) ? intval($_GET['page']) : 1;
 if ($page < 1) $page = 1;
 $offset = ($page - 1) * $limit;
@@ -166,9 +251,8 @@ $search = trim($_GET['search'] ?? '');
 $skVoterFilter = trim($_GET['sk_voter'] ?? '');
 $classificationFilter = trim($_GET['classification'] ?? '');
 $purokFilter = trim($_GET['purok'] ?? '');
-$statusFilter = trim($_GET['status'] ?? '');
 
-$whereClause = " WHERE 1=1";
+$whereClause = " WHERE account_status IN ('Active', 'active', 'Approved', 'approved')";
 $params = [];
 $types = "";
 
@@ -176,60 +260,191 @@ if (!empty($search)) {
     $whereClause .= " AND (first_name LIKE ? OR last_name LIKE ? OR email LIKE ? OR contact_number LIKE ?)";
     $searchTerm = "%" . $search . "%";
     $params[] = $searchTerm;
-    $params[] = $searchTerm;
-    $params[] = $searchTerm;
-    $params[] = $searchTerm;
+    $params[] =$searchTerm;
+    $params[] =$searchTerm;
+    $params[] =$searchTerm;
     $types .= "ssss";
 }
 
-if (!empty($skVoterFilter)) {
-    $whereClause .= " AND sk_voter = ?";
-    $params[] = $skVoterFilter;
+if (!empty($skVoterFilter)) {$whereClause .= " AND sk_voter = ?";
+    $params[] =$skVoterFilter;
     $types .= "s";
 }
 
-if (!empty($classificationFilter)) {
-    $whereClause .= " AND youth_classification = ?";
-    $params[] = $classificationFilter;
+if (!empty($classificationFilter)) {$whereClause .= " AND youth_classification = ?";
+    $params[] =$classificationFilter;
     $types .= "s";
 }
 
-if (!empty($purokFilter)) {
-    $whereClause .= " AND purok = ?";
-    $params[] = $purokFilter;
-    $types .= "s";
-}
-
-if (!empty($statusFilter)) {
-    $whereClause .= " AND account_status = ?";
-    $params[] = $statusFilter;
+if (!empty($purokFilter)) {$whereClause .= " AND purok = ?";
+    $params[] =$purokFilter;
     $types .= "s";
 }
 
 $countQuery = "SELECT COUNT(*) AS total FROM users" . $whereClause;
 $countStmt = $conn->prepare($countQuery);
-if (!empty($params)) {
-    $countStmt->bind_param($types, ...$params);
+if (!empty($params)) {$countStmt->bind_param($types, ...$params);
 }
 $countStmt->execute();
-$totalRecords = $countStmt->get_result()->fetch_assoc()['total'];
-$totalPages = ceil($totalRecords / $limit);
-$countStmt->close();
+$totalRecords =$countStmt->get_result()->fetch_assoc()['total'];
+$totalPages = ceil($totalRecords / $limit);$countStmt->close();
 
 $queryStr = "SELECT * FROM users" . $whereClause . " ORDER BY created_at DESC LIMIT ?, ?";
-$params[] = $offset;
-$params[] = $limit;
+$params[] =$offset;
+$params[] =$limit;
 $types .= "ii";
 
-$stmt = $conn->prepare($queryStr);
-$stmt->bind_param($types, ...$params);
-$stmt->execute();
-$youthResult = $stmt->get_result();
-$stmt->close();
+$stmt =$conn->prepare($queryStr);$stmt->bind_param($types, ...$params);
+$stmt->execute();$youthResult = $stmt->get_result();$stmt->close();
 ?>
 
 <link rel="stylesheet" href="../../CSS/Admins/youth_members.css">
 <style>
+.table-responsive {
+    overflow-x: visible !important;
+}
+
+.admin-data-table thead th {
+    background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%) !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    font-size: 11.5px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 15px 18px !important;
+    border-bottom: 2.5px solid #f25c43 !important;
+    vertical-align: middle;
+    line-height: 1.3;
+}
+
+.admin-data-table thead th:last-child,
+.admin-data-table tbody td:last-child {
+    padding-right: 22px !important;
+}
+
+.ym-pagination-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 20px;
+    background: #fffaf5;
+    border-top: 1px solid #fed7aa;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+}
+
+.ym-pagination-info {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #193653;
+}
+
+.ym-pagination-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.ym-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid #fdba74;
+    background: #ffffff;
+    color: #112335;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.ym-page-btn:hover:not(.active) {
+    background: #fff7ed;
+    border-color: #f25c43;
+    color: #c2410c;
+}
+
+.ym-page-btn.active {
+    background: linear-gradient(135deg, #f25c43 0%, #e67e22 100%);
+    color: #ffffff;
+    border-color: transparent;
+    box-shadow: 0 4px 10px rgba(242, 92, 67, 0.25);
+}
+
+.dropdown-container {
+    position: relative;
+    display: inline-block;
+    text-align: left;
+}
+
+.btn-burger-toggle {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.btn-burger-toggle:hover {
+    background: #e2e8f0;
+}
+
+.dropdown-menu-custom {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 4px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    min-width: 200px;
+    z-index: 9999;
+    padding: 6px;
+}
+
+.dropdown-container.active .dropdown-menu-custom {
+    display: block;
+}
+
+.dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    color: #334155;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 6px;
+    transition: background 0.15s;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.dropdown-item:hover {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
 .btn-email-broadcast {
     background: #0f172a;
     color: #ffffff;
@@ -317,13 +532,21 @@ $stmt->close();
     cursor: pointer;
 }
 .btn-modal-send {
-    background: #f25c43;
-    color: #ffffff;
+    background: #cbd5e1;
+    color: #64748b;
     border: none;
     padding: 0.6rem 1.2rem;
     border-radius: 10px;
     font-weight: 700;
+    cursor: not-allowed;
+    opacity: 0.85;
+    transition: background 0.2s, color 0.2s, opacity 0.2s;
+}
+.btn-modal-send.is-ready {
+    background: #f25c43;
+    color: #ffffff;
     cursor: pointer;
+    opacity: 1;
 }
 .table-checkbox {
     width: 18px;
@@ -331,16 +554,14 @@ $stmt->close();
     cursor: pointer;
     accent-color: #f25c43;
 }
-.youth-avatar-fallback {
+.youth-avatar-svg {
     width: 38px;
     height: 38px;
-    border-radius: 10px;
+    border-radius: 50%;
     background: #e2e8f0;
-    color: #64748b;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1rem;
     flex-shrink: 0;
 }
 </style>
@@ -392,13 +613,7 @@ $stmt->close();
                     <option value="Purok 5" <?= ($purokFilter === 'Purok 5') ? 'selected' : '' ?>>Purok 5</option>
                 </select>
 
-                <select name="status" onchange="this.form.submit()">
-                    <option value="">All Statuses</option>
-                    <option value="Active" <?= ($statusFilter === 'Active') ? 'selected' : '' ?>>Active</option>
-                    <option value="Inactive" <?= ($statusFilter === 'Inactive') ? 'selected' : '' ?>>Inactive</option>
-                </select>
-
-                <?php if (!empty($search) || !empty($skVoterFilter) || !empty($classificationFilter) || !empty($purokFilter) || !empty($statusFilter)): ?>
+                <?php if (!empty($search) || !empty($skVoterFilter) || !empty($classificationFilter) || !empty($purokFilter)): ?>
                     <a href="youth_members.php" class="btn-clear-filters">Reset</a>
                 <?php endif; ?>
             </div>
@@ -411,7 +626,6 @@ $stmt->close();
         <input type="hidden" name="target_sk" value="<?= htmlspecialchars($skVoterFilter) ?>">
         <input type="hidden" name="target_classification" value="<?= htmlspecialchars($classificationFilter) ?>">
         <input type="hidden" name="target_purok" value="<?= htmlspecialchars($purokFilter) ?>">
-        <input type="hidden" name="target_status" value="<?= htmlspecialchars($statusFilter) ?>">
         <div id="selectedIdsContainer"></div>
 
         <div class="youth-content-card">
@@ -430,25 +644,30 @@ $stmt->close();
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if ($youthResult && $youthResult->num_rows > 0): ?>
-                            <?php while ($youth = $youthResult->fetch_assoc()): ?>
+                        <?php if ($youthResult &&$youthResult->num_rows > 0): ?>
+                            <?php while ($youth =$youthResult->fetch_assoc()): ?>
                                 <tr>
                                     <td>
                                         <input type="checkbox" name="selected_users[]" value="<?= $youth['user_id'] ?>" class="table-checkbox user-checkbox" onclick="updateSelectedCount()">
                                     </td>
                                     <td>
-                                        <div class="youth-info-cell">
-                                            <?php if (!empty($youth['profile_picture'])): ?>
-                                                <?php $profPic = '../../' . ltrim($youth['profile_picture'], '/'); ?>
-                                                <img src="<?= htmlspecialchars($profPic) ?>" alt="Avatar" class="youth-avatar" onerror="this.onerror=null; this.replaceWith(createAvatarFallback('<?= htmlspecialchars($youth['first_name'], ENT_QUOTES) ?>'))">
+                                        <div class="youth-info-cell" style="display: flex; align-items: center; gap: 12px;">
+                                            <?php 
+                                                $hasPic = !empty($youth['profile_picture']) && file_exists('../../' . ltrim($youth['profile_picture'], '/'));
+                                                if ($hasPic):
+                                            ?>
+                                                <img src="../../<?= htmlspecialchars(ltrim($youth['profile_picture'], '/'), ENT_QUOTES, 'UTF-8') ?>" alt="Avatar" class="youth-avatar" style="width: 38px; height: 38px; border-radius: 50%; object-fit: cover;" onerror="this.replaceWith(createAvatarFallback())">
                                             <?php else: ?>
-                                                <div class="youth-avatar-fallback">
-                                                    <i class="fa-solid fa-user"></i>
+                                                <div class="youth-avatar-svg">
+                                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                                                        <circle cx="12" cy="7" r="4"></circle>
+                                                    </svg>
                                                 </div>
                                             <?php endif; ?>
                                             <div>
                                                 <a href="javascript:void(0);" onclick="openProfileModal(<?= htmlspecialchars(json_encode($youth), ENT_QUOTES, 'UTF-8') ?>)" class="youth-name-link">
-                                                    <strong><?= htmlspecialchars($youth['first_name'] . ' ' . $youth['last_name']) ?></strong>
+                                                    <strong><?= htmlspecialchars($youth['first_name'] . ' ' .$youth['last_name']) ?></strong>
                                                 </a>
                                                 <span><?= htmlspecialchars($youth['email']) ?></span>
                                             </div>
@@ -459,18 +678,23 @@ $stmt->close();
                                     <td><?= htmlspecialchars($youth['purok']) ?></td>
                                     <td><strong><?= htmlspecialchars($youth['sk_voter']) ?></strong></td>
                                     <td>
-                                        <span class="badge-status status-<?= strtolower($youth['account_status']) ?>">
-                                            <?= htmlspecialchars($youth['account_status']) ?>
+                                        <span class="badge-status status-approved">
+                                            Approved
                                         </span>
                                     </td>
                                     <td class="text-right">
-                                        <div class="action-buttons-group">
-                                            <button type="button" class="btn-icon view" onclick="openProfileModal(<?= htmlspecialchars(json_encode($youth), ENT_QUOTES, 'UTF-8') ?>)" title="View Full Profile">
-                                                <i class="fa-solid fa-eye"></i>
+                                        <div class="dropdown-container">
+                                            <button type="button" class="btn-burger-toggle" onclick="toggleDropdown(event, this)">
+                                                <i class="fa-solid fa-bars"></i>
                                             </button>
-                                            <button type="button" class="btn-icon delete" onclick="confirmDelete(<?= $youth['user_id'] ?>)" title="Delete Account">
-                                                <i class="fa-solid fa-trash-can"></i>
-                                            </button>
+                                            <div class="dropdown-menu-custom">
+                                                <a href="javascript:void(0);" class="dropdown-item" onclick="openProfileModal(<?= htmlspecialchars(json_encode($youth), ENT_QUOTES, 'UTF-8') ?>)">
+                                                    <i class="fa-solid fa-eye" style="color: #0284c7;"></i> View Full Profile
+                                                </a>
+                                                <button type="button" class="dropdown-item" onclick="confirmDelete(<?= $youth['user_id'] ?>)">
+                                                    <i class="fa-solid fa-trash-can" style="color: #dc2626;"></i> Delete Account
+                                                </button>
+                                            </div>
                                         </div>
                                     </td>
                                 </tr>
@@ -489,24 +713,22 @@ $stmt->close();
 
             <?php if ($totalPages > 1): ?>
                 <?php 
-                    $queryParams = $_GET;
-                    unset($queryParams['page']);
-                    $queryString = http_build_query($queryParams);
-                    $queryPrefix = !empty($queryString) ? '&' . $queryString : '';
+                    $queryParams =$_GET;
+                    unset($queryParams['page']);$queryString = http_build_query($queryParams);$queryPrefix = !empty($queryString) ? '&' .$queryString : '';
                 ?>
-                <div class="pagination-container">
-                    <span class="pagination-info">Showing page <?= $page ?> of <?= $totalPages ?> (Total: <?= $totalRecords ?> members)</span>
-                    <div class="pagination-buttons">
+                <div class="ym-pagination-container">
+                    <span class="ym-pagination-info">Showing page <?= $page ?> of <?= $totalPages ?> (Total: <?= $totalRecords ?> members)</span>
+                    <div class="ym-pagination-buttons">
                         <?php if ($page > 1): ?>
-                            <a href="youth_members.php?page=<?= ($page - 1) ?><?= $queryPrefix ?>" class="page-btn">Previous</a>
+                            <a href="youth_members.php?page=<?= ($page - 1) ?><?=$queryPrefix ?>" class="ym-page-btn">Previous</a>
                         <?php endif; ?>
                         
                         <?php for ($i = 1; $i <= $totalPages; $i++): ?>
-                            <a href="youth_members.php?page=<?= $i ?><?= $queryPrefix ?>" class="page-btn <?= ($page == $i) ? 'active' : '' ?>"><?= $i ?></a>
+                            <a href="youth_members.php?page=<?= $i ?><?= $queryPrefix ?>" class="ym-page-btn <?= ($page == $i) ? 'active' : '' ?>"><?= $i ?></a>
                         <?php endfor; ?>
 
-                        <?php if ($page < $totalPages): ?>
-                            <a href="youth_members.php?page=<?= ($page + 1) ?><?= $queryPrefix ?>" class="page-btn">Next</a>
+                        <?php if ($page <$totalPages): ?>
+                            <a href="youth_members.php?page=<?= ($page + 1) ?><?=$queryPrefix ?>" class="ym-page-btn">Next</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -528,7 +750,7 @@ $stmt->close();
 
                 <div class="modal-buttons-group">
                     <button type="button" class="btn-modal-cancel" onclick="closeEmailModal()">Cancel</button>
-                    <button type="submit" class="btn-modal-send">Send Broadcast</button>
+                    <button type="submit" id="sendBroadcastBtn" class="btn-modal-send" disabled>Send Broadcast</button>
                 </div>
             </div>
         </div>
@@ -555,10 +777,49 @@ document.getElementById('searchInput').addEventListener('input', function() {
     }, 400);
 });
 
-function createAvatarFallback(name) {
+function syncBroadcastButton() {
+    const subjEl = document.getElementById('email_subject');
+    const msgEl = document.getElementById('email_message');
+    const sendBtn = document.getElementById('sendBroadcastBtn');
+    const sendType = document.getElementById('formSendType').value;
+
+    if (!subjEl || !msgEl || !sendBtn) return;
+
+    const hasSubject = subjEl.value.trim().length > 0;
+    const hasMessage = msgEl.value.trim().length > 0;
+    const hasRecipients = (sendType === 'selected')
+        ? document.querySelectorAll('.user-checkbox:checked').length > 0
+        : true;
+
+    const canSend = hasSubject && hasMessage && hasRecipients;
+    sendBtn.disabled = !canSend;
+    sendBtn.classList.toggle('is-ready', canSend);
+}
+
+function toggleDropdown(event, button) {
+    event.stopPropagation();
+    const container = button.closest('.dropdown-container');
+    document.querySelectorAll('.dropdown-container').forEach(c => {
+        if (c !== container) c.classList.remove('active');
+    });
+    container.classList.toggle('active');
+}
+
+window.addEventListener('click', function() {
+    document.querySelectorAll('.dropdown-container').forEach(c => {
+        c.classList.remove('active');
+    });
+});
+
+function createAvatarFallback() {
     const div = document.createElement('div');
-    div.className = 'youth-avatar-fallback';
-    div.innerHTML = '<i class="fa-solid fa-user"></i>';
+    div.className = 'youth-avatar-svg';
+    div.innerHTML = `
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+    `;
     return div;
 }
 
@@ -578,6 +839,7 @@ function updateSelectedCount() {
     } else {
         btn.style.display = 'none';
     }
+    syncBroadcastButton();
 }
 
 function openEmailModal(type) {
@@ -608,12 +870,38 @@ function openEmailModal(type) {
         modalDesc.innerText = 'This message will be sent to all youth members matching your currently active filters and live search.';
     }
 
+    syncBroadcastButton();
     document.getElementById('emailBroadcastModal').style.display = 'flex';
 }
 
 function closeEmailModal() {
     document.getElementById('emailBroadcastModal').style.display = 'none';
 }
+
+document.addEventListener('DOMContentLoaded', function() {
+    const subjEl = document.getElementById('email_subject');
+    const msgEl = document.getElementById('email_message');
+    const bulkForm = document.getElementById('bulkEmailForm');
+    const sendBtn = document.getElementById('sendBroadcastBtn');
+
+    if (subjEl) {
+        subjEl.addEventListener('input', syncBroadcastButton);
+        subjEl.addEventListener('change', syncBroadcastButton);
+    }
+    if (msgEl) {
+        msgEl.addEventListener('input', syncBroadcastButton);
+        msgEl.addEventListener('change', syncBroadcastButton);
+    }
+    if (bulkForm) {
+        bulkForm.addEventListener('submit', function(e) {
+            syncBroadcastButton();
+            if (sendBtn && sendBtn.disabled) {
+                e.preventDefault();
+            }
+        });
+    }
+    syncBroadcastButton();
+});
 
 function calculateAge(birthday) {
     if (!birthday) return 'N/A';
@@ -628,42 +916,43 @@ function calculateAge(birthday) {
 }
 
 function openProfileModal(data) {
-    const pic = data.profile_picture ? '../../' + data.profile_picture.replace(/^\/+/, '') : '';
-    const calculatedAge = calculateAge(data.birthday);
-    const avatarHtml = pic 
-        ? `<img src="${pic}" alt="Profile" class="modal-profile-img" onerror="this.replaceWith(createLargeAvatarFallback())">`
-        : `<div class="modal-profile-fallback"><i class="fa-solid fa-user"></i></div>`;
+    let picHtml = '';
+    if (data.profile_picture && data.profile_picture.trim() !== '') {
+        const pic = '../../' + data.profile_picture.replace(/^\/+/, '');
+        picHtml = `<img src="${pic}" alt="Profile" class="modal-profile-img" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; margin-bottom: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);" onerror="this.onerror=null;this.parentNode.innerHTML='<div style=\'width: 100px; height: 100px; border-radius: 50%; background: #e2e8f0; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; box-shadow: 0 4px 10px rgba(0,0,0,0.1);\'><svg width=\'48\' height=\'48\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'#64748b\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'><path d=\'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2\'></path><circle cx=\'12\' cy=\'7\' r=\'4\'></circle></svg></div>';">`;
+    } else {
+        picHtml = `
+            <div style="width: 100px; height: 100px; border-radius: 50%; background: #e2e8f0; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+            </div>
+        `;
+    }
 
+    const calculatedAge = calculateAge(data.birthday);
     const html = `
         <div class="profile-modal-grid">
-            <div class="profile-sidebar">
-                ${avatarHtml}
-                <h4>${data.first_name} ${data.last_name}</h4>
-                <span class="badge-classification">${data.youth_classification}</span>
+            <div class="profile-sidebar" style="text-align: center; padding-right: 20px; border-right: 1px solid #e2e8f0;">
+                ${picHtml}
+                <h4 style="margin: 0 0 6px 0; color: #0f172a; font-size: 18px;">${data.first_name} ${data.last_name}</h4>
+                <span class="badge-classification" style="background: #fff7ed; color: #ea580c; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid #ffedd5;">${data.youth_classification}</span>
             </div>
-            <div class="profile-details-list">
-                <div class="p-item"><span>Email:</span> <strong>${data.email}</strong></div>
-                <div class="p-item"><span>Contact Number:</span> <strong>${data.contact_number}</strong></div>
-                <div class="p-item"><span>Gender:</span> <strong>${data.gender}</strong></div>
-                <div class="p-item"><span>Birthday:</span> <strong>${data.birthday}</strong></div>
-                <div class="p-item"><span>Age:</span> <strong>${calculatedAge} years old</strong></div>
-                <div class="p-item"><span>Address:</span> <strong>${data.purok}, ${data.barangay_address}</strong></div>
-                <div class="p-item"><span>Civil Status:</span> <strong>${data.civil_status}</strong></div>
-                <div class="p-item"><span>SK Voter:</span> <strong>${data.sk_voter}</strong></div>
-                <div class="p-item"><span>Account Status:</span> <strong>${data.account_status}</strong></div>
-                <div class="p-item"><span>Registered Date:</span> <strong>${data.created_at}</strong></div>
+            <div class="profile-details-list" style="padding-left: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Email:</span> <strong style="color: #0f172a;">${data.email}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Contact Number:</span> <strong style="color: #0f172a;">${data.contact_number}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Gender:</span> <strong style="color: #0f172a;">${data.gender}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Birthday:</span> <strong style="color: #0f172a;">${data.birthday} (Age: ${calculatedAge})</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Address:</span> <strong style="color: #0f172a;">${data.purok}, ${data.barangay_address}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Civil Status:</span> <strong style="color: #0f172a;">${data.civil_status}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>SK Voter:</span> <strong style="color: #0f172a;">${data.sk_voter}</strong></div>
+                <div class="p-item" style="font-size: 13px; color: #475569;"><span>Account Status:</span> <strong style="color: #ea580c;">${data.account_status}</strong></div>
             </div>
         </div>
     `;
     document.getElementById('modalBodyContent').innerHTML = html;
     document.getElementById('youthModal').style.display = 'flex';
-}
-
-function createLargeAvatarFallback() {
-    const div = document.createElement('div');
-    div.className = 'modal-profile-fallback';
-    div.innerHTML = '<i class="fa-solid fa-user"></i>';
-    return div;
 }
 
 function closeProfileModal() {
@@ -686,23 +975,3 @@ function confirmDelete(userId) {
     });
 }
 </script>
-
-<style>
-.modal-profile-fallback {
-    width: 90px;
-    height: 90px;
-    border-radius: 50%;
-    background: #e2e8f0;
-    color: #64748b;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 2.2rem;
-    margin: 0 auto 1rem auto;
-}
-</style>
-
-        </main>
-    </div>
-</body>
-</html>

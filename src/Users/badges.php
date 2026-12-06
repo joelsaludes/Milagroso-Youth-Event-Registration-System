@@ -1,7 +1,10 @@
 <?php
 session_start();
+date_default_timezone_set('Asia/Manila');
+
 require_once '../../Database/db_connection.php';
 require_once '../system_settings.php';
+require_once 'eval_middleware.php';
 require_once __DIR__ . '/../badge_helper.php';
 
 if (!isset($_SESSION['user_id'])) {
@@ -18,10 +21,24 @@ $userCheckResult = $userCheckStmt->get_result();
 
 if ($userCheckResult->num_rows === 0) {
     $userCheckStmt->close();
-    header("Location: users_logout.php");
+    if (file_exists(__DIR__ . '/users_logout.php')) {
+        header("Location: users_logout.php");
+    } else {
+        session_unset();
+        session_destroy();
+        header("Location: login.php");
+    }
     exit();
 }
 $userCheckStmt->close();
+
+if (function_exists('syncUserBadges')) {
+    syncUserBadges($conn, $userId);
+} elseif (function_exists('evaluateUserBadges')) {
+    evaluateUserBadges($conn, $userId);
+} elseif (function_exists('checkAndAwardBadges')) {
+    checkAndAwardBadges($conn, $userId);
+}
 
 $firstName = $_SESSION['first_name'] ?? 'Member';
 
@@ -50,7 +67,7 @@ $attendedTotal = (int)($attCountStmt->get_result()->fetch_assoc()['cnt'] ?? 0);
 $attCountStmt->close();
 
 $allBadgesQuery = "
-    SELECT b.*, 
+    SELECT b.*,
     (SELECT ub.earned_at FROM user_badges ub WHERE ub.badge_id = b.badge_id AND ub.user_id = ?) AS earned_at
     FROM badges b
 ";
@@ -61,10 +78,18 @@ $allBadgesRes = $abStmt->get_result();
 
 $earnedList = [];
 $lockedList = [];
+$newlyEarnedList = [];
+$recentCutoffTs = time() - (24 * 60 * 60);
 
 while ($row = $allBadgesRes->fetch_assoc()) {
     if (!empty($row['earned_at'])) {
+        $earnedTs = strtotime((string)$row['earned_at']);
+        $isNewBadge = ($earnedTs !== false && $earnedTs >= $recentCutoffTs);
+        $row['is_new_badge'] = $isNewBadge;
         $earnedList[] = $row;
+        if ($isNewBadge) {
+            $newlyEarnedList[] = $row;
+        }
     } else {
         if ($row['badge_code'] === 'active_youth') {
             $rem = max(0, 3 - $attendedTotal);
@@ -83,10 +108,21 @@ while ($row = $allBadgesRes->fetch_assoc()) {
 }
 $abStmt->close();
 
+usort($earnedList, function ($a, $b) {
+    $aNew = !empty($a['is_new_badge']) ? 1 : 0;
+    $bNew = !empty($b['is_new_badge']) ? 1 : 0;
+    if ($aNew !== $bNew) {
+        return $bNew <=> $aNew;
+    }
+    return (strtotime((string)$b['earned_at']) ?: 0) <=> (strtotime((string)$a['earned_at']) ?: 0);
+});
+
+$spotlightBadge = !empty($newlyEarnedList) ? $newlyEarnedList[0] : null;
+
 $certQuery = $conn->prepare("
-    SELECT pc.*, e.event_title, e.event_date, e.location, c.category_name 
-    FROM participant_certificates pc 
-    JOIN events e ON pc.event_id = e.event_id 
+    SELECT pc.*, e.event_title, e.event_date, e.location, c.category_name
+    FROM participant_certificates pc
+    JOIN events e ON pc.event_id = e.event_id
     LEFT JOIN event_categories c ON e.category_id = c.category_id
     WHERE pc.user_id = ?
 ");
@@ -106,6 +142,164 @@ $certificatesRes = $certQuery->get_result();
     <?php endif; ?>
     <link rel="stylesheet" href="../../CSS/Users/home.css">
     <link rel="stylesheet" href="../../CSS/Users/badges.css">
+    <style>
+        .badge-spotlight-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #fffbf5 0%, #ffffff 55%, #eff6ff 100%);
+            border: 1.5px solid #fed7aa;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 28px;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        .badge-spotlight-left {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            flex: 1 1 420px;
+        }
+        .badge-center-stage {
+            position: relative;
+            width: 112px;
+            height: 112px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .badge-center-emblem {
+            position: relative;
+            z-index: 3;
+            width: 78px;
+            height: 78px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 2.5px solid #fdba74;
+            box-shadow: 0 8px 20px rgba(234, 88, 12, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.4rem;
+            line-height: 1;
+            animation: badgePopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes badgePopIn {
+            0% { transform: scale(0.55) rotate(-8deg); opacity: 0; }
+            70% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .corner-confetti-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .confetti-piece {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--sz, 8px);
+            height: calc(var(--sz, 8px) * 0.62);
+            background: var(--clr, #ea580c);
+            border-radius: 2px;
+            opacity: 0;
+            transform: translate(-50%, -50%);
+        }
+        .confetti-piece.is-burst {
+            animation: cornerConfettiBurst var(--dur, 1.35s) cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0s) forwards;
+        }
+        @keyframes cornerConfettiBurst {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) rotate(0deg) scale(0.7);
+            }
+            25% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(calc(-50% + var(--tx, 42px)), calc(-50% + var(--ty, -42px))) rotate(var(--rot, 240deg)) scale(1);
+            }
+        }
+        .new-badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 999px;
+            background: #ffedd5;
+            color: #c2410c;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .badge-spotlight-title {
+            margin: 0 0 4px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .badge-spotlight-desc {
+            margin: 0 0 6px;
+            font-size: 0.9rem;
+            color: #475569;
+            line-height: 1.45;
+        }
+        .badge-spotlight-meta {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #64748b;
+        }
+        .btn-replay-confetti {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 12px;
+            border: 1px solid #fed7aa;
+            background: #ffffff;
+            color: #c2410c;
+            font-size: 0.84rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .btn-replay-confetti:hover {
+            background: #ea580c;
+            border-color: #ea580c;
+            color: #ffffff;
+        }
+        .badge-card-item.is-newly-earned {
+            position: relative;
+            overflow: hidden;
+            border-color: #fdba74;
+            background: #fffbf5;
+        }
+        .badge-card-new-tag {
+            display: inline-block;
+            margin-bottom: 4px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #ea580c;
+            color: #ffffff;
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+    </style>
 </head>
 <body>
     <header class="main-header">
@@ -137,14 +331,43 @@ $certificatesRes = $certQuery->get_result();
             <p>Track your milestones, participation streaks, and unlocked community awards.</p>
         </div>
 
+        <?php if ($spotlightBadge): ?>
+            <section class="badge-spotlight-card" aria-label="Newly Unlocked Badge">
+                <div class="badge-spotlight-left">
+                    <div class="badge-center-stage" data-confetti-target>
+                        <div class="corner-confetti-layer" data-confetti-layer></div>
+                        <div class="badge-center-emblem">
+                            <?= htmlspecialchars($spotlightBadge['icon_emoji']) ?>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="new-badge-pill"><i class="fa-solid fa-sparkles"></i> Newly Unlocked Badge</span>
+                        <h2 class="badge-spotlight-title"><?= htmlspecialchars($spotlightBadge['badge_name']) ?></h2>
+                        <p class="badge-spotlight-desc"><?= htmlspecialchars($spotlightBadge['description']) ?></p>
+                        <span class="badge-spotlight-meta">Earned on <?= date('M d, Y · g:i A', strtotime($spotlightBadge['earned_at'])) ?></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-replay-confetti" id="replayConfettiBtn">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Celebrate Again
+                </button>
+            </section>
+        <?php endif; ?>
+
         <div class="badge-section-wrapper">
             <h2>Earned Badges (<?= count($earnedList) ?>)</h2>
             <div class="badges-grid-layout">
                 <?php if (!empty($earnedList)): ?>
                     <?php foreach ($earnedList as $eb): ?>
-                        <div class="badge-card-item earned">
+                        <?php $isNew = !empty($eb['is_new_badge']); ?>
+                        <div class="badge-card-item earned <?= $isNew ? 'is-newly-earned' : '' ?>" <?= $isNew ? 'data-confetti-target' : '' ?>>
+                            <?php if ($isNew): ?>
+                                <div class="corner-confetti-layer" data-confetti-layer></div>
+                            <?php endif; ?>
                             <span class="badge-card-emoji"><?= htmlspecialchars($eb['icon_emoji']) ?></span>
                             <div class="badge-card-content">
+                                <?php if ($isNew): ?>
+                                    <span class="badge-card-new-tag">New</span>
+                                <?php endif; ?>
                                 <h3><?= htmlspecialchars($eb['badge_name']) ?></h3>
                                 <p><?= htmlspecialchars($eb['description']) ?></p>
                                 <span class="earned-date">Unlocked on: <?= date('M d, Y', strtotime($eb['earned_at'])) ?></span>
@@ -237,5 +460,60 @@ $certificatesRes = $certQuery->get_result();
             <span>Profile</span>
         </a>
     </nav>
+
+    <script>
+    (function () {
+        const colors = ['#ea580c', '#f59e0b', '#0284c7', '#16a34a', '#ec4899', '#6366f1'];
+
+        function spawnConfettiAroundTarget(targetEl) {
+            if (!targetEl) return;
+            const layer = targetEl.querySelector('[data-confetti-layer]');
+            if (!layer) return;
+
+            layer.innerHTML = '';
+            const count = 24;
+
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.25 - 0.125);
+                const radius = 42 + Math.random() * 26;
+                const tx = Math.cos(angle) * radius;
+                const ty = Math.sin(angle) * radius;
+                const rot = (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 220);
+                const sz = 6 + Math.floor(Math.random() * 5);
+                const dur = (1.1 + Math.random() * 0.55).toFixed(2) + 's';
+                const delay = (Math.random() * 0.16).toFixed(2) + 's';
+                const clr = colors[i % colors.length];
+
+                const piece = document.createElement('span');
+                piece.className = 'confetti-piece';
+                piece.style.setProperty('--tx', tx.toFixed(1) + 'px');
+                piece.style.setProperty('--ty', ty.toFixed(1) + 'px');
+                piece.style.setProperty('--rot', rot.toFixed(0) + 'deg');
+                piece.style.setProperty('--sz', sz + 'px');
+                piece.style.setProperty('--dur', dur);
+                piece.style.setProperty('--delay', delay);
+                piece.style.setProperty('--clr', clr);
+
+                layer.appendChild(piece);
+                requestAnimationFrame(() => {
+                    piece.classList.add('is-burst');
+                });
+            }
+        }
+
+        function triggerAllBadgeConfetti() {
+            document.querySelectorAll('[data-confetti-target]').forEach(spawnConfettiAroundTarget);
+        }
+
+        window.addEventListener('DOMContentLoaded', function () {
+            setTimeout(triggerAllBadgeConfetti, 180);
+        });
+
+        const replayBtn = document.getElementById('replayConfettiBtn');
+        if (replayBtn) {
+            replayBtn.addEventListener('click', triggerAllBadgeConfetti);
+        }
+    })();
+    </script>
 </body>
 </html>

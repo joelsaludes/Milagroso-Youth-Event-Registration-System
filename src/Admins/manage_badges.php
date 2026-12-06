@@ -189,10 +189,109 @@ if ($action === 'view_user' && $userId > 0) {
     $leaderboardStmt->bind_param("sss", $searchParam, $searchParam, $searchParam);
     $leaderboardStmt->execute();
     $leaderboardRes = $leaderboardStmt->get_result();
+    $leaderboardRows = [];
+    while ($row = $leaderboardRes->fetch_assoc()) {
+        $leaderboardRows[] = $row;
+    }
+    $leaderboardStmt->close();
+
+    $perPage = 10;
+    $totalRows = count($leaderboardRows);
+    $totalPages = max(1, (int)ceil($totalRows / $perPage));
+    $currentPage = isset($_GET['page']) ? max(1, min($totalPages, (int)$_GET['page'])) : 1;
+    $offset = ($currentPage - 1) * $perPage;
+    $pagedRows = array_slice($leaderboardRows, $offset, $perPage);
+    $showingStart = $totalRows > 0 ? $offset + 1 : 0;
+    $showingEnd = min($offset + $perPage, $totalRows);
+
+    function mb_page_url(int $p, string $searchVal): string {
+        $q = ['page' => $p];
+        if ($searchVal !== '') {
+            $q['search'] = $searchVal;
+        }
+        return 'manage_badges.php?' . http_build_query($q);
+    }
 ?>
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link rel="stylesheet" href="../../CSS/Admins/manage_badges.css">
+<style>
+.admin-data-table thead th {
+    background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%) !important;
+    color: #0f172a !important;
+    font-weight: 800 !important;
+    font-size: 11.5px !important;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 15px 18px !important;
+    border-bottom: 2.5px solid #f25c43 !important;
+    vertical-align: middle;
+    line-height: 1.3;
+}
+
+.admin-data-table thead th:last-child,
+.admin-data-table tbody td:last-child {
+    padding-right: 22px !important;
+}
+
+.mb-pagination-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.mb-pagination-info {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.mb-pagination-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.mb-page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.mb-page-link:hover:not(.is-disabled):not(.is-active) {
+    border-color: #f25c43;
+    color: #c2410c;
+    background: #fff7ed;
+}
+
+.mb-page-link.is-active {
+    background: linear-gradient(135deg, #f25c43 0%, #c2410c 100%);
+    color: #ffffff;
+    border-color: transparent;
+}
+
+.mb-page-link.is-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+</style>
 
 <div class="manage-hub-container" style="padding: 24px; max-width: 1200px; margin: 0 auto;">
     <div style="background: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; padding: 32px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);">
@@ -209,23 +308,23 @@ if ($action === 'view_user' && $userId > 0) {
         </div>
 
         <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+            <table class="admin-data-table" style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
-                    <tr style="border-bottom: 2px solid #e2e8f0; color: #64748b; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px;">
-                        <th style="padding: 14px 12px;">Rank</th>
-                        <th style="padding: 14px 12px;">Member Name</th>
-                        <th style="padding: 14px 12px;">Email</th>
-                        <th style="padding: 14px 12px;">Contact No.</th>
-                        <th style="padding: 14px 12px;">Barangay</th>
-                        <th style="padding: 14px 12px;">Badges Earned</th>
-                        <th style="padding: 14px 12px; text-align: right;">Action</th>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Member Name</th>
+                        <th>Email</th>
+                        <th>Contact No.</th>
+                        <th>Barangay</th>
+                        <th>Badges Earned</th>
+                        <th style="text-align: right;">Action</th>
                     </tr>
                 </thead>
                 <tbody id="leaderboardTableBody">
-                    <?php if ($leaderboardRes->num_rows > 0): ?>
-                        <?php $rank = 1; while ($m = $leaderboardRes->fetch_assoc()): ?>
+                    <?php if (!empty($pagedRows)): ?>
+                        <?php foreach ($pagedRows as $idx => $m): ?>
                             <tr style="border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; color: #1e293b;">
-                                <td style="padding: 16px 12px; font-weight: 800; color: #0f172a;">#<?= $rank++ ?></td>
+                                <td style="padding: 16px 12px; font-weight: 800; color: #0f172a;">#<?= $offset + $idx + 1 ?></td>
                                 <td style="padding: 16px 12px; font-weight: 700; color: #0f172a;"><?= htmlspecialchars($m['first_name'] . ' ' . $m['last_name']) ?></td>
                                 <td style="padding: 16px 12px; color: #475569;"><?= htmlspecialchars($m['email']) ?></td>
                                 <td style="padding: 16px 12px; color: #475569;"><?= htmlspecialchars($m['contact_number'] ?: 'N/A') ?></td>
@@ -241,7 +340,7 @@ if ($action === 'view_user' && $userId > 0) {
                                     </a>
                                 </td>
                             </tr>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
                             <td colspan="7" style="text-align: center; padding: 40px; color: #64748b; font-style: italic;">No members found.</td>
@@ -250,6 +349,21 @@ if ($action === 'view_user' && $userId > 0) {
                 </tbody>
             </table>
         </div>
+
+        <?php if ($totalRows > 0): ?>
+            <div class="mb-pagination-wrap">
+                <div class="mb-pagination-info">
+                    Showing <?= $showingStart ?>–<?= $showingEnd ?> of <?= $totalRows ?> members (Page <?= $currentPage ?> of <?= $totalPages ?>)
+                </div>
+                <div class="mb-pagination-btns">
+                    <a href="<?= htmlspecialchars(mb_page_url(max(1, $currentPage - 1), $searchQuery)) ?>" class="mb-page-link <?= $currentPage <= 1 ? 'is-disabled' : '' ?>">Prev</a>
+                    <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                        <a href="<?= htmlspecialchars(mb_page_url($p, $searchQuery)) ?>" class="mb-page-link <?= $p === $currentPage ? 'is-active' : '' ?>"><?= $p ?></a>
+                    <?php endfor; ?>
+                    <a href="<?= htmlspecialchars(mb_page_url(min($totalPages, $currentPage + 1), $searchQuery)) ?>" class="mb-page-link <?= $currentPage >= $totalPages ? 'is-disabled' : '' ?>">Next</a>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -263,6 +377,7 @@ if ($action === 'view_user' && $userId > 0) {
                 const query = this.value.trim();
                 const url = new URL(window.location.href);
                 url.searchParams.set('search', query);
+                url.searchParams.delete('page');
                 window.location.href = url.toString();
             }, 400);
         });

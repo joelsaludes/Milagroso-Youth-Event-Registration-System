@@ -21,7 +21,7 @@ if (!class_exists('PHPMailer\PHPMailer\PHPMailer')) {
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
-function checkAndAwardBadges($userId, $conn) {
+function syncUserBadges($userId, $conn = null) {
     if (!is_numeric($userId)) {
         if (is_object($userId) && isset($conn) && is_numeric($conn)) {
             $temp = $userId;
@@ -77,6 +77,11 @@ function checkAndAwardBadges($userId, $conn) {
                 $insertBadge->close();
             }
             $checkUserBadge->close();
+        } else {
+            $deleteBadge = $conn->prepare("DELETE FROM user_badges WHERE user_id = ? AND badge_id = ?");
+            $deleteBadge->bind_param("ii", $userId, $badgeId);
+            $deleteBadge->execute();
+            $deleteBadge->close();
         }
     }
     $badgesStmt->close();
@@ -90,8 +95,11 @@ function checkAndAwardBadges($userId, $conn) {
     $userBadgesCount = (int)$userBadgesQuery->get_result()->fetch_assoc()['cnt'];
     $userBadgesQuery->close();
 
-    if ($userBadgesCount >= $totalBadgesCount && $totalBadgesCount > 0) {
-        $notifKey = "badge_completion_email_sent_" . $userId;
+    $notifKey = "badge_completion_email_sent_" . $userId;
+
+    if ($userBadgesCount < $totalBadgesCount || $totalBadgesCount === 0) {
+        unset($_SESSION[$notifKey]);
+    } elseif ($userBadgesCount >= $totalBadgesCount && $totalBadgesCount > 0) {
         if (!isset($_SESSION[$notifKey])) {
             $_SESSION[$notifKey] = true;
 
@@ -184,5 +192,9 @@ function checkAndAwardBadges($userId, $conn) {
             }
         }
     }
+}
+
+function checkAndAwardBadges($userId, $conn = null) {
+    syncUserBadges($userId, $conn);
 }
 ?>
